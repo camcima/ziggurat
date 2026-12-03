@@ -171,9 +171,11 @@ switch (result.kind) {
 
 Check existence across layers. Returns `true` on first hit.
 
-##### `on<K extends keyof CacheEventMap>(event: K, listener: (e: CacheEventMap[K]) => void): () => void`
+##### `on<K extends keyof CacheEventMap>(event: K, listener: (e: CacheEventMap[K]) => void | Promise<void>): () => void`
 
 Subscribe to cache events for observability. Returns an unsubscribe function. Events are emitted synchronously and have zero cost when no listeners are attached.
+
+Listeners are fire-and-forget: an `async` listener is not awaited, and neither a thrown error nor a rejected promise reaches the cache operation (or becomes an unhandled rejection). Each `on()` call is its own registration, so subscribing the same function twice delivers each event to it twice, and each returned unsubscribe function removes only its own registration (calling it again is a no-op). A listener added while an event is being dispatched first receives the next event, not the current one.
 
 ```ts
 // Track hit/miss ratio

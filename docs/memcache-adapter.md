@@ -62,6 +62,8 @@ TTLs longer than 30 days are automatically sent to memcached as an absolute expi
 
 Values are JSON-serialized as `{ value, expiresAt }` strings and stored as Buffers. On retrieval, the Buffer is converted back to a string and parsed.
 
+Any `"__proto__"` key in a stored value, at any depth, is dropped on read, so a payload written into the shared store by something else cannot smuggle a prototype-pollution gadget into code that merges the value. Treat other fields as untrusted input if anything besides your application can write to the store.
+
 A payload that fails to parse is reported as a miss. Reads never delete — a read-then-delete would race a concurrent writer, and with an empty `prefix` it could reach keys this adapter does not own. The same applies to the embedded `expiresAt` check: memcached owns the real expiry, so the check is only a clock-skew backstop and a reader with a fast clock will not evict entries other nodes still see. The next `set()` for the key replaces the bad payload.
 
 ## Limitations

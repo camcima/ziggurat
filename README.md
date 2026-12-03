@@ -15,18 +15,96 @@
 
 </div>
 
-A modern, multi-layered caching library for TypeScript with built-in stampede protection and a modular adapter ecosystem.
+**Layered caching for TypeScript.** Serve hot reads from process memory, share everything else through Redis, Memcached or SQLite, and turn a thundering herd of cache misses into a single database query.
 
-## Features
+```ts
+const user = await cache.wrap(`user:${id}`, () => db.users.findById(id));
+```
 
-- **Multi-layer caching** — Stack fast local caches (memory) with shared distributed caches (Redis). Reads cascade through layers; cache misses automatically backfill higher layers.
-- **Stampede protection** — Concurrent cache misses for the same key coalesce into a single factory call. 100 simultaneous requests = 1 database query.
-- **Modular adapters** — Bring your own storage backend. Ships with in-memory, Redis, Memcached, and SQLite adapters. Implement the `CacheAdapter` interface to add more.
-- **Batch operations** — `mget`, `mset`, `mdel` for efficient multi-key operations with multi-layer orchestration and automatic backfill.
-- **NestJS integration** — First-class `@Cached()` decorator and `ZigguratModule` for dependency injection. Zero boilerplate caching on any service method.
-- **Fully typed** — Generic `CacheEntry<T>` ensures type safety from cache to consumer. No `any` casts needed.
-- **Observable** — Built-in event system for hit/miss rates, per-layer latency, backfill, and stampede coalescing. Optional `@ziggurat-cache/otel` package for OpenTelemetry integration.
-- **Resilient** — Individual layer failures are silently skipped. A Redis outage won't take down your application.
+That one line checks every cache layer in order, backfills the faster layers on the way out, calls `db.users.findById` just once per process no matter how many requests arrive for the same key at the same moment, and keeps working when a cache backend goes down.
+
+## Why Ziggurat?
+
+Every caching setup ends up trading speed against reach:
+
+- **An in-memory cache is fast but private.** Each instance warms up on its own, starts cold after every deploy, and can't share what it learned with its neighbors.
+- **A shared cache like Redis is shared but remote.** Every read pays a network round trip, the busiest keys hammer one server, and an outage turns into a flood of database traffic.
+- **Hand-rolling both is subtle.** Two-level caching looks simple until you deal with TTLs that drift apart, stampedes on hot keys, partial outages, and stale copies that outlive their source.
+
+Ziggurat gives you the layered setup as one small API, with those edge cases handled and tested. Like its namesake, it is built in tiers: the smallest, fastest layer on top, and broader, more durable ones beneath it.
+
+```mermaid
+flowchart TB
+    subgraph C["App instance C"]
+        C1["L1 · memory"]
+    end
+    subgraph B["App instance B"]
+        B1["L1 · memory"]
+    end
+    subgraph A["App instance A"]
+        A1["L1 · memory"]
+    end
+    C1 --> L2
+    B1 --> L2
+    A1 --> L2
+    L2[("L2 · shared Redis / Memcached")] -. "on a miss" .-> DB[("Database / API")]
+```
+
+## How a read works
+
+```mermaid
+flowchart TD
+    R(["cache.wrap(key, factory)"]) --> L1{"L1 · memory"}
+    L1 -- hit --> V(["return value"])
+    L1 -- miss --> L2{"L2 · Redis"}
+    L2 -- hit --> BF["backfill L1 under L1's own TTL"] --> V
+    L2 -- miss --> F["run factory once"] --> W["write to every layer"] --> V
+```
+
+- **Hot keys never leave the process.** An L1 hit is an in-memory lookup: no network hop, and by default no serialization.
+- **The shared layer absorbs everyone else's misses.** A value computed by one instance is a cache hit for all the others, so a fresh deploy or a new instance warms up from Redis instead of from your database.
+- **Each layer keeps its own staleness budget.** Give memory 30 seconds and Redis 10 minutes; a value backfilled from Redis gets L1's policy, capped by the remaining lifetime of the copy it came from.
+- **Mix and match backends.** Memory + Redis, memory + Memcached, memory + SQLite for a persistent local cache, or three tiers at once. Any other store can join the stack by extending `BaseCacheAdapter` and implementing four methods.
+
+## Dogpile protection built in
+
+When a popular key expires, every request in flight misses at once and races to rebuild it: a **cache stampede**, also called a _dogpile_ or _thundering herd_. That is how a cache meant to protect the database ends up knocking it over.
+
+Ziggurat coalesces concurrent `wrap()` calls for the same key. The first caller does the work, and everyone else waits for its result:
+
+```mermaid
+sequenceDiagram
+    participant R1 as Request 1
+    participant R2 as Requests 2…100
+    participant Z as Ziggurat
+    participant DB as Database
+    R1->>Z: wrap("product:42")
+    Z->>DB: query (once)
+    R2->>Z: wrap("product:42")
+    Note over Z: joins the in-flight call, no second query
+    DB-->>Z: row
+    Z-->>R1: value
+    Z-->>R2: same value
+```
+
+- **100 concurrent requests in a process, 1 query.** Coalescing is on by default and needs no locks or extra infrastructure.
+- **Errors fan out the same way.** If the factory fails, every waiting caller gets the error, and the next call starts fresh instead of caching the failure.
+- **Writes win over stale computations.** A `set` or `delete` that lands while a value is being computed stops that value from being written over the newer data.
+
+Coalescing works within one `CacheManager`, so ten instances can each run the factory once for the same key. Combined with a shared L2 that is usually plenty, since the instances that miss slightly later hit the value the first one wrote. Cross-process locking is tracked in [#62](https://github.com/camcima/ziggurat/issues/62).
+
+## Built for production
+
+- **Fails soft.** A layer that errors is skipped, and the read falls through to the next layer or the factory, so a Redis outage slows you down instead of taking you down. Give the client a command timeout so a hung backend errors promptly (see the [Redis guide](docs/redis-adapter.md#set-a-command-timeout)). Opt into `strictWrites` when you need writes to fail loudly.
+- **Observable.** Typed events for hits, misses, per-layer latency, backfills, coalescing and errors, plus an optional [`@ziggurat-cache/otel`](packages/otel) package that turns them into OpenTelemetry metrics. With no listeners attached, events cost nothing.
+- **Defensive by default.** Corrupt or foreign entries in a shared store read as misses instead of crashing a request, and decoded values can't carry prototype-pollution keys.
+- **Typed end to end.** `wrap()` returns your factory's type and `get<T>()` a typed `CacheEntry<T>`, with no `any` casts to sprinkle around.
+- **Batch-aware.** `mget`, `mset` and `mdel` work across all layers, with backfill for multi-key reads.
+- **NestJS-ready.** Register `ZigguratModule` once and cache any service method with `@Cached()`.
+
+### When it fits
+
+Ziggurat shines for read-heavy data that is expensive to fetch or compute and can tolerate seconds to minutes of staleness: user profiles, product catalogs, configuration, permission lookups, third-party API responses. It is a cache, not a database. If every read must reflect the very latest write across all instances, read from the source of truth instead.
 
 ## Packages
 

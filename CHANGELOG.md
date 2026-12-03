@@ -6,8 +6,26 @@
 
 * Node.js 20 is no longer supported; the minimum is now Node.js 22.
 
+### Behavior changes
+
+These changes alter what callers and custom adapters can observe:
+
+* **`MemoryAdapter` `maxKeys` counts live entries.** Expired entries are now reclaimed before a new key is refused, so a cap filled by short-lived keys no longer blocks new keys until restart (#81). `keys()` no longer lists expired entries. `maxKeys` must be a positive integer and `checkPeriodMs` a finite, non-negative number; `maxKeys: 0` (which previously made every write throw) now throws at construction.
+* **Memcache keys over 250 bytes reject.** Keys longer than memcached's limit (prefix included, measured in UTF-8 bytes) now reject with a `RangeError` before any request, instead of reading as silent misses. A `prefix` of 250 bytes or more throws at construction.
+* **memjs client `expires` default is honored.** On a client created with a default `expires`, entries written without a TTL now record that default as their expiry, so `getTtl()` reports them as expiring rather than permanent and backfill bounds them accordingly. memcached was already expiring them.
+* **Redis `clear()`/`keys()` with an ioredis `keyPrefix`.** They now find keys stored behind the client's `keyPrefix` (they previously matched nothing, so `clear()` silently deleted nothing). A client `keyPrefix` also counts as scoping, so an adapter without its own `prefix` can `clear()` the keys behind it.
+* **Redis bulk deletes use `UNLINK`.** `mdel()` sends `UNLINK` in batches of 500 keys, and `clear()` deletes each `SCAN` page as it arrives. A failed batch rejects with an `AggregateError`.
+* **SQLite corrupt rows are absent everywhere.** `has()` and `getTtl()` now agree with `get()`: a row whose value is not valid JSON reads as absent.
+* **Write events require a successful write.** `set`, `delete`, `mset` and `mdel` events (and the OTel counters built on them) fire only when at least one layer accepted the write. A write every layer rejected emits only `error` events.
+* **Backfill is bounded by the source layer's `maxTtlMs`.** A backfilled copy's TTL is now also capped by the source layer's `maxTtlMs`, when set.
+* **`__proto__` keys are dropped on read.** Cached JSON read by the Redis, Memcache and SQLite adapters and by `MemoryAdapter` in `"json"` mode no longer carries `"__proto__"` keys, at any depth.
+* **Event listeners.** An async listener's rejected promise is now swallowed like a synchronous throw, instead of becoming an unhandled rejection that can crash the process. Each `on()` call is its own registration: subscribing the same function twice delivers each event twice, and each unsubscribe function removes only its own registration. A listener added or removed during dispatch takes effect from the next event (snapshot semantics, as in Node's `EventEmitter`).
+* **`@Cached()` without an injected `CacheManager`** rejects with a descriptive error instead of `TypeError: Cannot read properties of undefined (reading 'wrap')`. This happens on `useFactory`/`useValue` providers, instances created with `new`, and calls from the constructor.
+
 ### Features
 
+* **core:** export `parseCachedJson(raw)`, a `JSON.parse` that drops `"__proto__"` keys, for custom adapters that store a value apart from its expiry.
+* **core:** `Listener<T>` admits `Promise<void>`, so async listeners type-check explicitly.
 * drop Node.js 20 support ([#96](https://github.com/camcima/ziggurat/issues/96)) ([da88676](https://github.com/camcima/ziggurat/commit/da8867642467b4e13f0f61f82d9489b05ed8c8a5))
 
 ### Bug Fixes

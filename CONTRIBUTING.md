@@ -109,4 +109,24 @@ BREAKING CHANGE: The `layers` option is now required.
 npx release-it --dry-run
 ```
 
-> **One-time note for the next release:** commit [`4c0a23c`](https://github.com/camcima/ziggurat/commit/4c0a23c) carries the footer `BREAKING CHANGE: minimum supported Node.js is now 22.13 (was 20).`, so the generated changelog will list it. That change only raised the **private root** `engines.node` and the CI runner — the published packages never dropped Node 20, and CI verifies they still work on it. Delete that one bullet from the generated `CHANGELOG.md` before completing the release, so it doesn't announce a consumer-facing break that never happened. This note can go away once that release has shipped.
+Running `pnpm release` for real publishes all six packages to npm as well as creating the release commit, tag and GitHub release (see #64), so always preview with `--dry-run` first and pass the increment explicitly (`pnpm release minor`).
+
+npm asks for a second factor on every publish. release-it runs the publish step without a terminal, so pnpm cannot prompt for it and the publish fails. Split the release into two steps, run in your own terminal:
+
+1. Build fresh bundles from the commit you are releasing (`pnpm build --force`). Nothing rebuilds them at publish time.
+2. Create the release commit, tag, push and GitHub release, with the publish step replaced by a no-op:
+
+   ```bash
+   GITHUB_TOKEN=$(gh auth token) pnpm release minor --ci \
+     --plugins.release-it-pnpm.publishCommand='echo "npm publish deferred"'
+   ```
+
+3. Publish from the same checkout, where pnpm can prompt for your second factor:
+
+   ```bash
+   pnpm -r publish --access public --no-git-checks --tag latest
+   ```
+
+   If it stops partway, run it again; pnpm skips versions that are already published. The registry can take a few minutes to show the new versions.
+
+The generated changelog only lists commit subjects. When a release changes observable behavior, add a "Behavior changes" section to its `CHANGELOG.md` entry and GitHub release afterwards, as was done for 0.4.0 and 0.6.0.

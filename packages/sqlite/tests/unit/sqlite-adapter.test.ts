@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SQLiteAdapter } from "../../src/sqlite-adapter.js";
 import Database from "better-sqlite3";
 
@@ -406,6 +406,45 @@ describe("SQLiteAdapter", () => {
         .prepare("SELECT 1 FROM ziggurat_cache WHERE namespace = ? AND key = ?")
         .get("", "bad");
       expect(row).toBeUndefined();
+    });
+
+    it("has() and getTtl() agree with get() on a corrupt row", async () => {
+      const a = new SQLiteAdapter({ db });
+      db.prepare(
+        "INSERT INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)",
+      ).run("", "bad", "{not json", null);
+      db.prepare(
+        "INSERT INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)",
+      ).run("", "bad-expiring", "{not json", Date.now() + 60_000);
+      expect(await a.has("bad")).toBe(false);
+      expect(await a.getTtl("bad")).toEqual({ kind: "missing" });
+      expect(await a.getTtl("bad-expiring")).toEqual({ kind: "missing" });
+      expect(await a.get("bad")).toBeNull();
+    });
+  });
+
+  describe("batch statement reuse", () => {
+    it("prepares each batch shape once across calls", async () => {
+      const a = new SQLiteAdapter({ db });
+      await a.mset([
+        { key: "a", value: 1 },
+        { key: "b", value: 2 },
+        { key: "c", value: 3 },
+      ]);
+      const prepare = vi.spyOn(db, "prepare");
+      try {
+        // 3 keys -> 4-placeholder bucket (padded); 4 keys -> same bucket.
+        const first = await a.mget(["a", "b", "c"]);
+        const second = await a.mget(["a", "b", "c", "missing"]);
+        await a.mdel(["a"]);
+        await a.mdel(["b"]);
+        expect(prepare).toHaveBeenCalledTimes(2); // one mget, one mdel shape
+        expect([...first.keys()].sort()).toEqual(["a", "b", "c"]);
+        expect([...second.keys()].sort()).toEqual(["a", "b", "c"]);
+        expect((await a.mget(["a", "b", "c"])).size).toBe(1);
+      } finally {
+        prepare.mockRestore();
+      }
     });
   });
 

@@ -20,6 +20,28 @@ function chunk<T>(items: readonly T[], size: number): T[][] {
   return out;
 }
 
+/**
+ * Placeholder count used for a batch of `n` keys: the next power of two,
+ * capped at MAX_BATCH_PARAMS. Batches are padded up to it so mget()/mdel()
+ * need at most ~11 distinct statements, each prepared once and reused.
+ */
+function placeholderBucket(n: number): number {
+  let size = 1;
+  while (size < n) size *= 2;
+  return Math.min(size, MAX_BATCH_PARAMS);
+}
+
+/**
+ * Pad a non-empty batch to `size` by repeating its last key. Duplicates in
+ * `key IN (...)` match the same row once, so results are unchanged.
+ */
+function padBatch(batch: readonly string[], size: number): string[] {
+  const padded = batch.slice();
+  const last = batch[batch.length - 1];
+  while (padded.length < size) padded.push(last);
+  return padded;
+}
+
 export interface SQLiteAdapterOptions extends AdapterTtlOptions {
   db: Database.Database;
   tableName?: string;
@@ -51,6 +73,9 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   private readonly stmtKeys: Database.Statement;
   private readonly stmtFlushAll: Database.Statement;
   private readonly stmtPurge: Database.Statement;
+  // Batch statements keyed by placeholder count; see placeholderBucket().
+  private readonly stmtMget = new Map<number, Database.Statement>();
+  private readonly stmtMdel = new Map<number, Database.Statement>();
 
   private static validateTableName(name: string): void {
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
@@ -119,11 +144,13 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtClear = this.db.prepare(
       `DELETE FROM ${this.tableName} WHERE namespace = ?`,
     );
+    // has() and getTtl() skip rows whose value is not valid JSON, so they
+    // agree with get(), which reports such a row as a miss (and deletes it).
     this.stmtHas = this.db.prepare(
-      `SELECT 1 FROM ${this.tableName} WHERE namespace = ? AND key = ? AND (expires_at IS NULL OR expires_at > ?)`,
+      `SELECT 1 FROM ${this.tableName} WHERE namespace = ? AND key = ? AND (expires_at IS NULL OR expires_at > ?) AND json_valid(value)`,
     );
     this.stmtGetTtl = this.db.prepare(
-      `SELECT expires_at FROM ${this.tableName} WHERE namespace = ? AND key = ?`,
+      `SELECT expires_at FROM ${this.tableName} WHERE namespace = ? AND key = ? AND json_valid(value)`,
     );
     this.stmtKeys = this.db.prepare(
       `SELECT key FROM ${this.tableName} WHERE namespace = ? AND (expires_at IS NULL OR expires_at > ?)`,
@@ -132,6 +159,19 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtPurge = this.db.prepare(
       `DELETE FROM ${this.tableName} WHERE namespace = ? AND expires_at IS NOT NULL AND expires_at <= ?`,
     );
+  }
+
+  private batchStatement(
+    cache: Map<number, Database.Statement>,
+    size: number,
+    sql: (placeholders: string) => string,
+  ): Database.Statement {
+    let stmt = cache.get(size);
+    if (stmt === undefined) {
+      stmt = this.db.prepare(sql(new Array<string>(size).fill("?").join(",")));
+      cache.set(size, stmt);
+    }
+    return stmt;
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await
@@ -221,13 +261,20 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     const result = new Map<string, CacheEntry<T>>();
     const corruptRows: Array<{ key: string; value: string }> = [];
     for (const batch of chunk(keys, MAX_BATCH_PARAMS)) {
-      const placeholders = batch.map(() => "?").join(",");
-      const stmt = this.db.prepare(
-        `SELECT key, value, expires_at FROM ${this.tableName}
+      const size = placeholderBucket(batch.length);
+      const stmt = this.batchStatement(
+        this.stmtMget,
+        size,
+        (placeholders) =>
+          `SELECT key, value, expires_at FROM ${this.tableName}
          WHERE namespace = ? AND key IN (${placeholders})
          AND (expires_at IS NULL OR expires_at > ?)`,
       );
-      const rows = stmt.all(this.namespace, ...batch, now) as Array<{
+      const rows = stmt.all(
+        this.namespace,
+        ...padBatch(batch, size),
+        now,
+      ) as Array<{
         key: string;
         value: string;
         expires_at: number | null;
@@ -286,11 +333,14 @@ export class SQLiteAdapter extends BaseCacheAdapter {
 
     const deleteMany = this.db.transaction((batches: string[][]) => {
       for (const batch of batches) {
-        const placeholders = batch.map(() => "?").join(",");
-        const stmt = this.db.prepare(
-          `DELETE FROM ${this.tableName} WHERE namespace = ? AND key IN (${placeholders})`,
+        const size = placeholderBucket(batch.length);
+        const stmt = this.batchStatement(
+          this.stmtMdel,
+          size,
+          (placeholders) =>
+            `DELETE FROM ${this.tableName} WHERE namespace = ? AND key IN (${placeholders})`,
         );
-        stmt.run(this.namespace, ...batch);
+        stmt.run(this.namespace, ...padBatch(batch, size));
       }
     });
     deleteMany(chunk(keys, MAX_BATCH_PARAMS));

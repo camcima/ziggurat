@@ -73,6 +73,8 @@ export class AppModule {}
 
 Both `forRoot` and `forRootAsync` register the module **globally**. The `CacheManager` is available for injection in any module without re-importing `ZigguratModule`.
 
+Register it **once**, in the root module. Each `forRoot()` call creates its own `CacheManager`, and Nest does not deduplicate them, so a second registration in a feature module gives that module a different manager from the rest of the app. The two managers share the backend but not stampede protection, so concurrent misses for one key can run the factory once per manager. Multiple independently configured caches are not supported yet.
+
 ## The `@Cached()` Decorator
 
 The `@Cached()` decorator wraps a service method with `CacheManager.wrap()`. It:
@@ -101,6 +103,14 @@ export class UserService {
 }
 ```
 
+### Requirements
+
+The decorator receives the `CacheManager` through Nest property injection, and Nest performs that only for **class providers it instantiates** (`providers: [UserService]`), after the constructor returns. A decorated method rejects with a descriptive error when called:
+
+- on a `useFactory` or `useValue` provider,
+- on an instance created with `new` (for example in a plain unit test; see [Testing](#testing)),
+- from the class constructor.
+
 ### Options
 
 | Property | Type                         | Description                                                       |
@@ -116,7 +126,10 @@ The key function receives all method arguments:
 @Injectable()
 export class SearchService {
   @Cached({
-    key: (query: string, page: number) => `search:${query}:page:${page}`,
+    // Encode caller-supplied fragments so distinct inputs can't collide on
+    // the ":" separator (see "Namespace" in core-concepts.md).
+    key: (query: string, page: number) =>
+      `search:${encodeURIComponent(query)}:page:${encodeURIComponent(page)}`,
     ttlMs: 60_000,
   })
   async search(query: string, page: number) {

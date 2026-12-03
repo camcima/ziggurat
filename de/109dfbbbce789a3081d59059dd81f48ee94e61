@@ -1,0 +1,28 @@
+CHANGELOG.md
+  h_2468ad78f29ad1 3-18
+package.json
+  h_2468ad78f29ad1 3
+packages/core/package.json
+  h_2468ad78f29ad1 3
+packages/memcache/package.json
+  h_2468ad78f29ad1 3
+packages/nestjs/package.json
+  h_2468ad78f29ad1 3
+packages/otel/package.json
+  h_2468ad78f29ad1 3
+packages/redis/package.json
+  h_2468ad78f29ad1 3
+packages/sqlite/package.json
+  h_2468ad78f29ad1 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "de109dfbbbce789a3081d59059dd81f48ee94e61",
+  "prompts": {},
+  "humans": {
+    "h_2468ad78f29ad1": {
+      "author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

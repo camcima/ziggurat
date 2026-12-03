@@ -19,6 +19,22 @@ export class MemoryAdapter extends BaseCacheAdapter {
 
   constructor(options: MemoryAdapterOptions = {}) {
     super(options);
+    if (
+      options.maxKeys !== undefined &&
+      (!Number.isInteger(options.maxKeys) || options.maxKeys < 1)
+    ) {
+      throw new Error(
+        `maxKeys must be a positive integer (received ${String(options.maxKeys)}).`,
+      );
+    }
+    if (
+      options.checkPeriodMs !== undefined &&
+      (!Number.isFinite(options.checkPeriodMs) || options.checkPeriodMs < 0)
+    ) {
+      throw new Error(
+        `checkPeriodMs must be a finite, non-negative number of milliseconds (received ${String(options.checkPeriodMs)}).`,
+      );
+    }
     this.serialization = options.serialization ?? "reference";
     this.maxKeys = options.maxKeys;
     this.cache = new NodeCache({
@@ -69,14 +85,28 @@ export class MemoryAdapter extends BaseCacheAdapter {
     }
     // node-cache rejects ANY set at capacity, even overwrites of existing
     // keys; delete first so existing keys can always be refreshed.
-    if (this.maxKeys !== undefined && this.cache.has(key)) {
-      this.cache.del(key);
+    if (this.maxKeys !== undefined) {
+      if (this.cache.has(key)) {
+        this.cache.del(key);
+      } else if (this.cache.getStats().keys >= this.maxKeys) {
+        // node-cache counts expired-but-unread entries against maxKeys and
+        // only reclaims one when that exact key is read, so without a sweep
+        // a cap filled by short-lived keys would reject every new key until
+        // restart. Reclaim them before admitting this one; set() still
+        // throws if the cap is genuinely full of live entries.
+        this.reclaimExpired();
+      }
     }
     if (effectiveTtl !== undefined) {
       this.cache.set(key, stored, effectiveTtl / 1000);
     } else {
       this.cache.set(key, stored, 0);
     }
+  }
+
+  /** Drop every expired entry; node-cache's has() deletes one it finds expired. */
+  private reclaimExpired(): void {
+    for (const key of this.cache.keys()) this.cache.has(key);
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await
@@ -105,7 +135,11 @@ export class MemoryAdapter extends BaseCacheAdapter {
 
   // eslint-disable-next-line @typescript-eslint/require-await
   async keys(): Promise<string[]> {
-    return this.cache.keys();
+    // node-cache's keys() lists raw storage, including entries whose TTL has
+    // passed but which nothing has read since. has() runs node-cache's expiry
+    // check, so this agrees with get()/has() and reclaims the expired slots
+    // (which otherwise count against maxKeys).
+    return this.cache.keys().filter((key) => this.cache.has(key));
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await

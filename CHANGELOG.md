@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.6.0](https://github.com/camcima/ziggurat/compare/v0.5.0...v0.6.0) (2026-12-03)
+
+### ⚠ BREAKING CHANGES
+
+* Node.js 20 is no longer supported; the minimum is now Node.js 22.
+
+### Features
+
+* drop Node.js 20 support ([#96](https://github.com/camcima/ziggurat/issues/96)) ([da88676](https://github.com/camcima/ziggurat/commit/da8867642467b4e13f0f61f82d9489b05ed8c8a5))
+
+### Bug Fixes
+
+* adapter correctness fixes from the deepsec scan ([#104](https://github.com/camcima/ziggurat/issues/104)) ([8b00815](https://github.com/camcima/ziggurat/commit/8b00815a24158def0960a1ce5c5785c4ae3dad6e)), closes [#81](https://github.com/camcima/ziggurat/issues/81)
+* core and NestJS fixes from the deepsec scan ([#106](https://github.com/camcima/ziggurat/issues/106)) ([a390758](https://github.com/camcima/ziggurat/commit/a390758ac730a87414a491d91831fdfcdb80920f))
+* **core:** isolate async listener rejections and harden emitter registrations ([#105](https://github.com/camcima/ziggurat/issues/105)) ([6bf3251](https://github.com/camcima/ziggurat/commit/6bf32519583618afbd6eb94504ec1c880894d7ac))
+
 ## [0.5.0](https://github.com/camcima/ziggurat/compare/v0.4.0...v0.5.0) (2026-09-27)
 
 ### Features

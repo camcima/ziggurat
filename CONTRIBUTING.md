@@ -111,7 +111,7 @@ npx release-it --dry-run
 
 Running `pnpm release` for real publishes all six packages to npm as well as creating the release commit, tag and GitHub release (see #64), so always preview with `--dry-run` first and pass the increment explicitly (`pnpm release minor`).
 
-npm asks for a second factor on every publish. release-it runs the publish step without a terminal, so pnpm cannot prompt for it and the publish fails. Split the release into two steps, run in your own terminal:
+npm asks for a second factor on every publish. release-it runs the publish step without a terminal, so pnpm cannot prompt for it and the publish fails. Instead, release from your own terminal and publish separately:
 
 1. Build fresh bundles from the commit you are releasing (`pnpm build --force`). Nothing rebuilds them at publish time.
 2. Create the release commit, tag, push and GitHub release, with the publish step replaced by a no-op:

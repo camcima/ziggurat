@@ -5,6 +5,10 @@ packages:
 # package.json "pnpm" field, so overrides must live in pnpm-workspace.yaml.
 overrides:
   "js-yaml@4": "^4.3.2"
+  # Keeps release-it's conventional-changelog stack on a git-client that
+  # exports isPrereleaseVersion (#55). Scoped to 3.x so it does not drag
+  # conventional-recommended-bump's 2.x dependency onto an API it never used.
+  "@conventional-changelog/git-client@3": ">=3.1.2"
 
 # Supply-chain hardening (requires pnpm >= 10.26; see pnpm.io/settings).
 # Wait 7 days (10080 minutes) before installing newly published versions,

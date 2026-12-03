@@ -130,4 +130,29 @@ describe("MemcacheAdapter functional tests (real Memcached)", () => {
       );
     });
   });
+
+  describe("client-level expires default", () => {
+    it("entries written without a TTL expire after the client default, and say so", async () => {
+      const c = memjs.Client.create(MEMCACHE_URL, { expires: 1 });
+      try {
+        const a = new MemcacheAdapter({ client: c });
+        await a.set("client-default", "v");
+        const ttl = await a.getTtl("client-default");
+        expect(ttl.kind).toBe("expiring");
+        // memcached expiry has one-second granularity.
+        await new Promise((resolve) => setTimeout(resolve, 2100));
+        expect(await a.get("client-default")).toBeNull();
+      } finally {
+        c.close();
+      }
+    });
+  });
+
+  describe("key length limit", () => {
+    it("rejects an over-long key before memcached sees it", async () => {
+      await expect(adapter.set("k".repeat(251), "v")).rejects.toThrow(
+        RangeError,
+      );
+    });
+  });
 });

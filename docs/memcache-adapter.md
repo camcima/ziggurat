@@ -54,6 +54,8 @@ const client = memjs.Client.create("localhost:11211", {
 
 Memcached uses TTLs in **seconds**. The adapter automatically converts from milliseconds, rounding up with `Math.ceil`. A TTL of 0 (or omitted) means no expiration until evicted by memory pressure.
 
+**Client-level `expires` default.** memjs lets you set a default with `memjs.Client.create(url, { expires: 300 })`, and applies it to any write that passes no TTL, because it treats an explicit `expires: 0` as "use the default". So on such a client an entry without a TTL is not permanent: it expires after the client default. The adapter records that in the stored `expiresAt`, so `getTtl()` and backfill into shallower layers match what memcached will actually do. To control TTLs per layer, prefer the adapter's `defaultTtlMs`/`maxTtlMs` over a client default.
+
 Maximum Memcached TTL is 30 days (2,592,000 seconds). Values larger than this are treated as Unix timestamps by the Memcached server.
 
 TTLs longer than 30 days are automatically sent to memcached as an absolute expiry timestamp (memcached interprets large relative values as timestamps), so long TTLs behave correctly.
@@ -79,6 +81,10 @@ Error: memcache does not support key enumeration. Override keys() to enable.
 ### No Namespace-Scoped Clear
 
 Memcached has no concept of namespaces at the protocol level. Both `clear()` and `flushAll()` call `client.flush()`, which erases **all data** in the Memcached instance.
+
+### Key Length
+
+Memcached rejects keys longer than **250 bytes**. The limit applies to the full stored key (the adapter `prefix` plus the key, and the `CacheManager` namespace if any), measured in UTF-8 bytes. Operations on a longer key reject with a `RangeError` before any request is sent; inside a `CacheManager` that surfaces as a layer failure on the `error` event. Hash long or caller-controlled key fragments before using them in a key, for example `user:${createHash("sha256").update(email).digest("hex")}`. A `prefix` of 250 bytes or more is rejected at construction.
 
 ## Batch Operations
 

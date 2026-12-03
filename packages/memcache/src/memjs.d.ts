@@ -9,6 +9,8 @@ declare module "memjs" {
   }
 
   export class Client {
+    /** Client-level defaults; `expires` (seconds) applies when a call passes none. */
+    readonly options?: { expires?: number };
     static create(servers?: string, options?: Record<string, unknown>): Client;
     get(key: string): Promise<GetResult>;
     set(key: string, value: string, options?: SetOptions): Promise<boolean>;

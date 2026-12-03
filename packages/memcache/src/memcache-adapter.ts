@@ -11,19 +11,61 @@ export interface MemcacheAdapterOptions extends AdapterTtlOptions {
 // absolute unix timestamp, so larger TTLs must be sent as one.
 const MEMCACHE_MAX_RELATIVE_EXPIRES_SEC = 60 * 60 * 24 * 30;
 
+// Memcached rejects keys longer than 250 bytes.
+const MEMCACHE_MAX_KEY_BYTES = 250;
+
+/** UTF-8 encoded length of `s` (lone surrogates count as U+FFFD, 3 bytes). */
+function utf8ByteLength(s: string): number {
+  let bytes = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) ?? 0;
+    bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+  }
+  return bytes;
+}
+
 export class MemcacheAdapter extends BaseCacheAdapter {
   readonly name = "memcache";
   private readonly client: Client;
   private readonly prefix: string;
+  private readonly clientDefaultTtlMs: number | undefined;
 
   constructor(options: MemcacheAdapterOptions) {
     super(options);
     this.client = options.client;
     this.prefix = options.prefix ?? "";
+    // memjs substitutes its client-level `expires` default whenever a call
+    // passes a falsy one (`expires || this.options.expires`), so `expires: 0`
+    // cannot mean "never expire" on such a client. Entries written without a
+    // TTL really do expire after that default; record it in the envelope so
+    // getTtl() and backfill agree with what memcached will do.
+    const clientExpiresSec = options.client.options?.expires;
+    this.clientDefaultTtlMs =
+      clientExpiresSec !== undefined && clientExpiresSec > 0
+        ? clientExpiresSec * 1000
+        : undefined;
+    if (utf8ByteLength(this.prefix) >= MEMCACHE_MAX_KEY_BYTES) {
+      throw new Error(
+        `MemcacheAdapter prefix must be shorter than ${String(MEMCACHE_MAX_KEY_BYTES)} bytes (memcached's key limit).`,
+      );
+    }
   }
 
+  /**
+   * Memcached refuses keys over 250 bytes. Fail with a clear error before
+   * the round trip instead of letting the server reject every get and set
+   * for that key — CacheManager would report each one as an ordinary miss.
+   */
   private prefixedKey(key: string): string {
-    return this.prefix + key;
+    const prefixed = this.prefix + key;
+    const bytes = utf8ByteLength(prefixed);
+    if (bytes > MEMCACHE_MAX_KEY_BYTES) {
+      throw new RangeError(
+        `Memcache key is ${String(bytes)} bytes (prefix included); memcached allows at most ${String(MEMCACHE_MAX_KEY_BYTES)}. ` +
+          "Hash long or caller-controlled key fragments before caching.",
+      );
+    }
+    return prefixed;
   }
 
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
@@ -52,7 +94,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     // undefined is never stored — JSON cannot round-trip it, and storing the
     // envelope without a value would read back as a hit carrying undefined.
     if (value === undefined) return;
-    const effectiveTtl = this.resolveTtl(ttlMs);
+    const effectiveTtl = this.resolveTtl(ttlMs) ?? this.clientDefaultTtlMs;
     // ttlMs <= 0 means already expired — don't store
     if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
     const expiresAt =
@@ -60,7 +102,8 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     const serialized = JSON.stringify({ value, expiresAt });
     const prefixed = this.prefixedKey(key);
 
-    // Memcached TTL is in seconds; 0 means no expiration.
+    // Memcached TTL is in seconds; 0 means no expiration (unless the client
+    // has a default `expires` — see the constructor).
     let expiresSec = 0;
     if (effectiveTtl !== undefined) {
       expiresSec = Math.ceil(effectiveTtl / 1000);

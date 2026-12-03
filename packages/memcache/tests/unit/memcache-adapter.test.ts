@@ -270,4 +270,93 @@ describe("MemcacheAdapter", () => {
       });
     });
   });
+
+  describe("client-level expires default", () => {
+    function clientWithDefault(expires: number): Client {
+      return Object.assign(createMockClient(), { options: { expires } });
+    }
+
+    it("records the client default in the envelope for entries without a TTL", async () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      try {
+        const client = clientWithDefault(300);
+        const a = new MemcacheAdapter({ client });
+
+        await a.set("k", "v");
+
+        // memjs would replace expires: 0 with its 300s default anyway; the
+        // envelope must say so instead of claiming the entry is permanent.
+        expect(client.set).toHaveBeenCalledWith("k", expect.any(String), {
+          expires: 300,
+        });
+        expect(await a.getTtl("k")).toEqual({
+          kind: "expiring",
+          ttlMs: 300_000,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("still prefers an explicit or adapter-default TTL", async () => {
+      const client = clientWithDefault(300);
+      const a = new MemcacheAdapter({ client, defaultTtlMs: 5000 });
+
+      await a.set("k1", "v");
+      await a.set("k2", "v", 60_000);
+
+      expect(client.set).toHaveBeenCalledWith("k1", expect.any(String), {
+        expires: 5,
+      });
+      expect(client.set).toHaveBeenCalledWith("k2", expect.any(String), {
+        expires: 60,
+      });
+    });
+
+    it("keeps entries permanent when the client has no default", async () => {
+      const a = new MemcacheAdapter({ client: clientWithDefault(0) });
+      await a.set("k", "v");
+      expect(await a.getTtl("k")).toEqual({ kind: "permanent" });
+    });
+  });
+
+  describe("key length limit", () => {
+    it("rejects keys over 250 bytes, prefix included, without a round trip", async () => {
+      const a = new MemcacheAdapter({ client: mockClient, prefix: "app:" });
+      const key = "x".repeat(247); // 4 + 247 = 251 bytes
+
+      await expect(a.get(key)).rejects.toThrow(RangeError);
+      await expect(a.set(key, "v")).rejects.toThrow(/at most 250/);
+      await expect(a.delete(key)).rejects.toThrow(RangeError);
+      expect(mockClient.get).not.toHaveBeenCalled();
+      expect(mockClient.set).not.toHaveBeenCalled();
+      expect(mockClient.delete).not.toHaveBeenCalled();
+    });
+
+    it("measures UTF-8 bytes, not UTF-16 code units", async () => {
+      const a = new MemcacheAdapter({ client: mockClient });
+      // 126 two-byte characters = 252 bytes but only 126 code units.
+      await expect(a.get("é".repeat(126))).rejects.toThrow(RangeError);
+      // 62 four-byte emoji = 248 bytes (124 code units) — allowed...
+      await expect(a.get("😀".repeat(62))).resolves.toBeNull();
+      // ...and 63 three-byte characters = 189 bytes plus 62 ASCII = 251.
+      await expect(a.get("€".repeat(63) + "x".repeat(62))).rejects.toThrow(
+        RangeError,
+      );
+    });
+
+    it("accepts a key of exactly 250 bytes", async () => {
+      const a = new MemcacheAdapter({ client: mockClient, prefix: "app:" });
+      const key = "x".repeat(246);
+      await a.set(key, "v");
+      expect((await a.get(key))?.value).toBe("v");
+    });
+
+    it("rejects a prefix that leaves no room for a key", () => {
+      expect(
+        () =>
+          new MemcacheAdapter({ client: mockClient, prefix: "p".repeat(250) }),
+      ).toThrow(/prefix/);
+    });
+  });
 });

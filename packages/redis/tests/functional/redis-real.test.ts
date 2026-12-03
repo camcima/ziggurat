@@ -127,6 +127,42 @@ describe("RedisAdapter functional tests (real Redis)", () => {
     });
   });
 
+  describe("client-level keyPrefix", () => {
+    it("clear() and keys() see keys stored behind the client's keyPrefix", async () => {
+      const clientPrefix = `${TEST_PREFIX}kp:`;
+      const prefixedClient = new Redis(REDIS_URL, { keyPrefix: clientPrefix });
+      try {
+        const a = new RedisAdapter({ client: prefixedClient, prefix: "c:" });
+        await a.set("k1", "v1");
+        await a.set("k2", "v2", 60_000);
+        await redis.set(`${clientPrefix}outside`, "x");
+
+        expect(await redis.get(`${clientPrefix}c:k1`)).not.toBeNull();
+        expect((await a.keys()).sort()).toEqual(["k1", "k2"]);
+
+        await a.clear();
+
+        expect(await redis.exists(`${clientPrefix}c:k1`)).toBe(0);
+        expect(await redis.exists(`${clientPrefix}c:k2`)).toBe(0);
+        expect(await a.keys()).toEqual([]);
+        expect(await redis.get(`${clientPrefix}outside`)).toBe("x");
+      } finally {
+        await prefixedClient.quit();
+      }
+    });
+  });
+
+  describe("bulk deletes", () => {
+    it("mdel() and clear() handle more keys than one UNLINK batch", async () => {
+      const keys = Array.from({ length: 1200 }, (_, i) => `bulk:${String(i)}`);
+      await adapter.mset(keys.map((key) => ({ key, value: 1 })));
+      await adapter.mdel(keys.slice(0, 1100));
+      expect((await adapter.keys()).length).toBe(100);
+      await adapter.clear();
+      expect(await adapter.keys()).toEqual([]);
+    });
+  });
+
   describe("concurrent operations", () => {
     it("should handle many concurrent set/get operations", async () => {
       const count = 50;

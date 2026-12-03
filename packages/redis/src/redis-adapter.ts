@@ -18,17 +18,36 @@ export interface RedisAdapterOptions extends AdapterTtlOptions {
   allowUnprefixedClear?: boolean;
 }
 
+// Keys per UNLINK command in bulk deletes. Bounds both the argument list
+// built in this process and the time any single command holds Redis's main
+// thread.
+const DELETE_BATCH_SIZE = 500;
+
 export class RedisAdapter extends BaseCacheAdapter {
   readonly name = "redis";
   private readonly client: Redis;
   private readonly prefix: string;
   private readonly allowUnprefixedClear: boolean;
+  /**
+   * The ioredis client's own `keyPrefix` option. ioredis prepends it to
+   * key-position arguments only, so it is applied to GET/SET/DEL but not to
+   * a SCAN MATCH pattern, and SCAN replies carry it. clear() and keys()
+   * account for it explicitly.
+   */
+  private readonly clientKeyPrefix: string;
 
   constructor(options: RedisAdapterOptions) {
     super(options);
     this.client = options.client;
     this.prefix = options.prefix ?? "";
     this.allowUnprefixedClear = options.allowUnprefixedClear ?? false;
+    const clientOptions = (
+      options.client as { options?: { keyPrefix?: unknown } }
+    ).options;
+    this.clientKeyPrefix =
+      typeof clientOptions?.keyPrefix === "string"
+        ? clientOptions.keyPrefix
+        : "";
   }
 
   private prefixedKey(key: string): string {
@@ -86,12 +105,16 @@ export class RedisAdapter extends BaseCacheAdapter {
   }
 
   /**
-   * clear()/flushAll() delete every key matching `prefix + "*"`. With an
-   * empty prefix that is the entire database, so refuse unless the caller
-   * explicitly opted in via `allowUnprefixedClear`.
+   * clear()/flushAll() delete every key matching `prefix + "*"` (behind the
+   * client's `keyPrefix`, if it has one). With neither prefix that is the
+   * entire database, so refuse unless the caller explicitly opted in via
+   * `allowUnprefixedClear`.
    */
   private assertClearIsScoped(): void {
-    if (this.prefix === "" && !this.allowUnprefixedClear) {
+    if (
+      this.clientKeyPrefix + this.prefix === "" &&
+      !this.allowUnprefixedClear
+    ) {
       throw new Error(
         "RedisAdapter.clear()/flushAll() would delete every key in the database because no prefix is configured. " +
           "Set a `prefix`, or pass `allowUnprefixedClear: true` if wiping the whole database is intended.",
@@ -99,8 +122,15 @@ export class RedisAdapter extends BaseCacheAdapter {
     }
   }
 
-  private async scanKeys(pattern: string): Promise<string[]> {
-    const keys: string[] = [];
+  /**
+   * Yields this adapter's keys one SCAN page at a time, as the names the
+   * client addresses them by (that is, with the client's `keyPrefix`
+   * stripped, since ioredis re-applies it to every key argument). Paging
+   * keeps memory bounded however large the keyspace is.
+   */
+  private async *scanKeyBatches(): AsyncGenerator<string[]> {
+    const pattern =
+      RedisAdapter.escapeGlob(this.clientKeyPrefix + this.prefix) + "*";
     let cursor = "0";
     do {
       const [nextCursor, batch] = await this.client.scan(
@@ -111,9 +141,21 @@ export class RedisAdapter extends BaseCacheAdapter {
         100,
       );
       cursor = nextCursor;
-      keys.push(...batch);
+      if (batch.length > 0) {
+        yield batch.map((k) => k.slice(this.clientKeyPrefix.length));
+      }
     } while (cursor !== "0");
-    return keys;
+  }
+
+  /** Delete keys (as the client addresses them) in bounded UNLINK batches. */
+  private async unlinkInBatches(keys: readonly string[]): Promise<void> {
+    if (keys.length === 0) return;
+    const pipeline = this.client.pipeline();
+    for (let i = 0; i < keys.length; i += DELETE_BATCH_SIZE) {
+      pipeline.unlink(...keys.slice(i, i + DELETE_BATCH_SIZE));
+    }
+    const results = await pipeline.exec();
+    this.checkPipelineErrors(results);
   }
 
   private checkPipelineErrors(
@@ -133,22 +175,19 @@ export class RedisAdapter extends BaseCacheAdapter {
 
   async clear(): Promise<void> {
     this.assertClearIsScoped();
-    const pattern = RedisAdapter.escapeGlob(this.prefix) + "*";
-    const keys = await this.scanKeys(pattern);
-    if (keys.length > 0) {
-      const pipeline = this.client.pipeline();
-      for (const key of keys) {
-        pipeline.del(key);
-      }
-      const results = await pipeline.exec();
-      this.checkPipelineErrors(results);
+    // Delete each page as it arrives rather than collecting the whole
+    // keyspace first. Deleting keys SCAN has already returned is safe.
+    for await (const batch of this.scanKeyBatches()) {
+      await this.unlinkInBatches(batch);
     }
   }
 
   async keys(): Promise<string[]> {
-    const pattern = RedisAdapter.escapeGlob(this.prefix) + "*";
-    const rawKeys = await this.scanKeys(pattern);
-    return rawKeys.map((k) => (this.prefix ? k.slice(this.prefix.length) : k));
+    const keys: string[] = [];
+    for await (const batch of this.scanKeyBatches()) {
+      for (const k of batch) keys.push(k.slice(this.prefix.length));
+    }
+    return keys;
   }
 
   async mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>> {
@@ -217,8 +256,6 @@ export class RedisAdapter extends BaseCacheAdapter {
   }
 
   async mdel(keys: readonly string[]): Promise<void> {
-    if (keys.length === 0) return;
-    const prefixedKeys = keys.map((k) => this.prefixedKey(k));
-    await this.client.del(...prefixedKeys);
+    await this.unlinkInBatches(keys.map((k) => this.prefixedKey(k)));
   }
 }

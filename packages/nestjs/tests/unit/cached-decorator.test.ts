@@ -113,4 +113,39 @@ describe("@Cached() decorator", () => {
     expect(Reflect.getMetadata("scope", descriptor!.value)).toBe("read");
     expect((descriptor!.value as { name: string }).name).toBe("find");
   });
+
+  describe("without an injected CacheManager", () => {
+    it("rejects with an error that names the decorator and the fix", async () => {
+      // e.g. a plain unit test, or a useFactory/useValue provider
+      const manual = new TestService();
+      await expect(manual.getData("1")).rejects.toThrow(
+        /@Cached\(\) on TestService\.getData has no CacheManager/,
+      );
+      expect(manual.callCount).toBe(0);
+    });
+
+    it("works once a CacheManager is assigned explicitly", async () => {
+      const manual = new TestService();
+      Object.assign(manual, {
+        __ziggurat_cache_manager__: new CacheManager({
+          layers: [new MemoryAdapter()],
+        }),
+      });
+      await manual.getData("1");
+      await manual.getData("1");
+      expect(manual.callCount).toBe(1);
+    });
+
+    it("rejects for a useFactory provider, which Nest never property-injects", async () => {
+      const module = await Test.createTestingModule({
+        imports: [ZigguratModule.forRoot({ layers: [new MemoryAdapter()] })],
+        providers: [
+          { provide: TestService, useFactory: () => new TestService() },
+        ],
+      }).compile();
+      await expect(module.get(TestService).getData("1")).rejects.toThrow(
+        /has no CacheManager/,
+      );
+    });
+  });
 });

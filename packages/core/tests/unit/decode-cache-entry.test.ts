@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decodeCacheEntry } from "../../src/index.js";
+import { decodeCacheEntry, parseCachedJson } from "../../src/index.js";
 
 describe("decodeCacheEntry", () => {
   it("decodes a permanent entry", () => {
@@ -38,5 +38,65 @@ describe("decodeCacheEntry", () => {
     ["a non-finite expiresAt", '{"value":1,"expiresAt":1e400}'],
   ])("returns null for %s", (_label, raw) => {
     expect(decodeCacheEntry(raw)).toBeNull();
+  });
+
+  describe("__proto__ keys", () => {
+    it.each([
+      [
+        "a top-level key",
+        '{"value":{"__proto__":{"isAdmin":true},"id":7},"expiresAt":null}',
+      ],
+      [
+        "a nested key",
+        '{"value":{"user":{"__proto__":{"isAdmin":true},"id":7}},"expiresAt":null}',
+      ],
+      [
+        "a key inside an array",
+        '{"value":[{"__proto__":{"isAdmin":true},"id":7}],"expiresAt":null}',
+      ],
+      [
+        "a \\u-escaped key",
+        '{"value":{"\\u005f_proto__":{"isAdmin":true},"id":7},"expiresAt":null}',
+      ],
+    ])("drops %s", (_label, raw) => {
+      const entry = decodeCacheEntry<unknown>(raw);
+      expect(entry).not.toBeNull();
+      const serialized = JSON.stringify(entry!.value);
+      expect(serialized).not.toContain("__proto__");
+      expect(serialized).toContain('"id":7');
+    });
+
+    it("leaves nothing for Object.assign to turn into a prototype", () => {
+      const entry = decodeCacheEntry<Record<string, unknown>>(
+        '{"value":{"__proto__":{"isAdmin":true}},"expiresAt":null}',
+      );
+      const merged = Object.assign({}, entry!.value) as { isAdmin?: boolean };
+      expect(merged.isAdmin).toBeUndefined();
+      expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    });
+
+    it("keeps ordinary keys and escaped text intact", () => {
+      expect(
+        decodeCacheEntry(
+          '{"value":{"constructor":"Ferrari","note":"caf\\u00e9 __proto__"},"expiresAt":null}',
+        ),
+      ).toEqual({
+        value: { constructor: "Ferrari", note: "café __proto__" },
+        expiresAt: null,
+      });
+    });
+  });
+});
+
+describe("parseCachedJson", () => {
+  it("parses like JSON.parse but drops __proto__ keys", () => {
+    expect(parseCachedJson('{"a":[1,{"__proto__":{"x":1},"b":2}]}')).toEqual({
+      a: [1, { b: 2 }],
+    });
+    expect(parseCachedJson('"plain"')).toBe("plain");
+  });
+
+  it("throws on invalid JSON", () => {
+    expect(() => parseCachedJson("{not json")).toThrow(SyntaxError);
   });
 });

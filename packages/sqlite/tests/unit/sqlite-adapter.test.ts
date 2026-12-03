@@ -582,4 +582,24 @@ describe("SQLiteAdapter", () => {
       },
     );
   });
+
+  describe("__proto__ keys", () => {
+    it("get() and mget() drop __proto__ keys from stored values", async () => {
+      const a = new SQLiteAdapter({ db });
+      db.prepare(
+        "INSERT INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)",
+      ).run("", "p", '{"__proto__":{"isAdmin":true},"id":7}', null);
+
+      const viaGet = (await a.get<Record<string, unknown>>("p"))!.value;
+      const viaMget = (await a.mget<Record<string, unknown>>(["p"])).get(
+        "p",
+      )!.value;
+      for (const value of [viaGet, viaMget]) {
+        expect(Object.keys(value)).toEqual(["id"]);
+        expect(
+          (Object.assign({}, value) as { isAdmin?: boolean }).isAdmin,
+        ).toBeUndefined();
+      }
+    });
+  });
 });

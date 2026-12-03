@@ -108,7 +108,7 @@ export class SqliteAdapter extends BaseCacheAdapter {
 
 The `get` method must return `{ value, expiresAt }` or `null`. The `expiresAt` field is a Unix timestamp in milliseconds, or `null` for entries that never expire.
 
-The CacheManager reads `expiresAt` to bound backfills: a copy written into a higher layer gets that layer's own `defaultTtlMs`, capped by your entry's remaining lifetime, so it never outlives the entry it came from. Returning `null` means the higher layer is free to apply its own policy with nothing to cap it.
+The CacheManager reads `expiresAt` to bound backfills: a copy written into a higher layer gets that layer's own `defaultTtlMs`, capped by your entry's remaining lifetime (and by your layer's `maxTtlMs`, if it declares one), so it does not outlive the entry it came from. Returning `null` means the higher layer is free to apply its own policy with nothing to cap it.
 
 ### 2. Handle Expiration
 
@@ -150,6 +150,8 @@ async get<T>(key: string): Promise<CacheEntry<T> | null> {
   return raw === null ? null : decodeCacheEntry<T>(raw);
 }
 ```
+
+`decodeCacheEntry` also drops any `"__proto__"` key in the payload, at any depth. If your backend stores the value and its expiry separately (as the SQLite adapter does), parse the value with `parseCachedJson(raw)` instead of `JSON.parse` to get the same protection. It behaves exactly like `JSON.parse` otherwise, including throwing on invalid JSON.
 
 ## Using Your Adapter
 

@@ -22,7 +22,19 @@ export function Cached(options: CachedDecoratorOptions): MethodDecorator {
     injectCacheManager(target, cacheManagerKey);
 
     const wrapped = async function (this: any, ...args: any[]) {
-      const cacheManager: CacheManager = this[cacheManagerKey];
+      const cacheManager: CacheManager | undefined = this[cacheManagerKey];
+      if (cacheManager === undefined) {
+        // Nest property-injects the manager only into class providers it
+        // constructs itself. useFactory/useValue providers, instances built
+        // with `new`, and calls made from the constructor never receive it.
+        throw new Error(
+          `@Cached() on ${String(this?.constructor?.name ?? "<unknown>")}.${String(propertyKey)} has no CacheManager. ` +
+            "Nest injects it only into class providers it instantiates (providers: [MyService]), after construction. " +
+            "useFactory/useValue providers, instances created with `new`, and calls from the constructor are not supported. " +
+            "In unit tests, build the service through Test.createTestingModule with ZigguratModule, " +
+            `or assign a CacheManager to instance["${cacheManagerKey}"].`,
+        );
+      }
       const cacheKey = options.key(...args);
 
       return cacheManager.wrap(

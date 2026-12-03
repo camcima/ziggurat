@@ -1,3 +1,4 @@
+import { parseCachedJson } from "./parse-cached-json.js";
 import type { CacheEntry } from "./types.js";
 
 /**
@@ -7,12 +8,13 @@ import type { CacheEntry } from "./types.js";
  * `value` property and an `expiresAt` that is `null` or a finite number.
  *
  * Only the envelope is checked. `value` is whatever the payload holds; the
- * caller's `T` is not verified at runtime.
+ * caller's `T` is not verified at runtime. Any `"__proto__"` key, at any
+ * depth, is dropped (see parseCachedJson).
  */
 export function decodeCacheEntry<T>(raw: string): CacheEntry<T> | null {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = parseCachedJson(raw);
   } catch {
     return null;
   }

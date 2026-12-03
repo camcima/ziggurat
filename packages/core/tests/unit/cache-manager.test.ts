@@ -459,6 +459,48 @@ describe("CacheManager events", () => {
     });
   });
 
+  describe("write events when every layer fails", () => {
+    it("emits only error events, not set/delete/mset/mdel", async () => {
+      const manager = new CacheManager({ layers: [new FailingAdapter()] });
+      const emitted: string[] = [];
+      for (const event of ["set", "delete", "mset", "mdel"] as const) {
+        manager.on(event, () => emitted.push(event));
+      }
+      const errors: CacheErrorEvent[] = [];
+      manager.on("error", (e) => errors.push(e));
+
+      await manager.set("k", "v");
+      await manager.delete("k");
+      await manager.mset([{ key: "k", value: "v" }]);
+      await manager.mdel(["k"]);
+
+      expect(emitted).toEqual([]);
+      expect(errors.map((e) => e.operation)).toEqual([
+        "set",
+        "delete",
+        "mset",
+        "mdel",
+      ]);
+    });
+
+    it("still emits when at least one layer succeeded", async () => {
+      const manager = new CacheManager({
+        layers: [new FailingAdapter(), new MemoryAdapter()],
+      });
+      const emitted: string[] = [];
+      for (const event of ["set", "delete", "mset", "mdel"] as const) {
+        manager.on(event, () => emitted.push(event));
+      }
+
+      await manager.set("k", "v");
+      await manager.delete("k");
+      await manager.mset([{ key: "k", value: "v" }]);
+      await manager.mdel(["k"]);
+
+      expect(emitted).toEqual(["set", "delete", "mset", "mdel"]);
+    });
+  });
+
   describe("error", () => {
     it("should emit error event when a layer throws on get", async () => {
       const failing = new FailingAdapter();
@@ -673,6 +715,33 @@ describe("CacheManager events", () => {
       expect(backfills[0].key).toBe("key1");
       expect(backfills[0].sourceLayerIndex).toBe(1);
       expect(backfills[0].targetLayerNames).toEqual(["memory"]);
+    });
+
+    it("caps a backfilled copy at the source layer's maxTtlMs", async () => {
+      // A shared-store entry whose recorded expiresAt is absurdly far out
+      // (hostile writer, or a writer with a fast clock).
+      class FarFutureSource extends BaseCacheAdapter {
+        readonly name = "far-future";
+        async get<T>(): Promise<CacheEntry<T> | null> {
+          return { value: "v" as T, expiresAt: 8.64e15 };
+        }
+        async set(): Promise<void> {}
+        async delete(): Promise<void> {}
+        async clear(): Promise<void> {}
+      }
+      const l1 = new MemoryAdapter();
+      const manager = new CacheManager({
+        layers: [l1, new FarFutureSource({ maxTtlMs: 60_000 })],
+        syncBackfill: true,
+      });
+
+      await manager.get("key1");
+
+      const ttl = await l1.getTtl("key1");
+      expect(ttl.kind).toBe("expiring");
+      if (ttl.kind === "expiring") {
+        expect(ttl.ttlMs).toBeLessThanOrEqual(60_000);
+      }
     });
 
     it("should not emit backfill event on L1 hit", async () => {

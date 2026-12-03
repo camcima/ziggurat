@@ -379,7 +379,7 @@ const userCache = new MemoryAdapter({ defaultTtlMs: 60_000 });
 
 ### Memory growth
 
-- `MemoryAdapter`: expired entries are evicted lazily on access. For write-heavy workloads set `checkPeriodMs` (periodic eviction) and/or `maxKeys`; call `close()` on shutdown if `checkPeriodMs` is set.
+- `MemoryAdapter`: expired entries are evicted lazily on access. For write-heavy workloads set `checkPeriodMs` (periodic eviction) and/or `maxKeys`; call `close()` on shutdown if `checkPeriodMs` is set. `maxKeys` is an admission cap, not LRU: once it is full of live entries, new keys are refused (the write fails on that layer and is reported through the `error` event) until entries expire or are deleted.
 - `SQLiteAdapter`: expired rows are removed lazily on access. Call `purgeExpired()` periodically in long-running processes.
 
 ## Performance Tips

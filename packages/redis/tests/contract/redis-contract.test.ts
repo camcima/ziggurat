@@ -36,9 +36,14 @@ function createInMemoryRedis(): Redis {
     }),
     scan: vi.fn(async (_cursor: string, _match: string, pattern: string) => {
       const prefix = pattern.replaceAll("*", "");
-      const matching = Array.from(store.keys()).filter((k) =>
-        k.startsWith(prefix),
-      );
+      // Redis never returns keys whose TTL has elapsed.
+      const now = Date.now();
+      const matching = Array.from(store.entries())
+        .filter(
+          ([k, e]) =>
+            k.startsWith(prefix) && (e.expiresAt === null || e.expiresAt > now),
+        )
+        .map(([k]) => k);
       return ["0", matching];
     }),
     flushdb: vi.fn(async () => {
@@ -75,6 +80,15 @@ function createInMemoryRedis(): Redis {
           return pipe;
         }),
         del: vi.fn((...keys: string[]) => {
+          commands.push(() => {
+            for (const key of keys.flat()) {
+              store.delete(key);
+            }
+            return [null, keys.flat().length];
+          });
+          return pipe;
+        }),
+        unlink: vi.fn((...keys: string[]) => {
           commands.push(() => {
             for (const key of keys.flat()) {
               store.delete(key);

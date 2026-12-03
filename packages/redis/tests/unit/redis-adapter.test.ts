@@ -2,24 +2,31 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { RedisAdapter } from "../../src/redis-adapter.js";
 import type { Redis } from "ioredis";
 
-function createMockRedis(): Redis {
+/**
+ * In-memory stand-in for ioredis. Like the real client, a `keyPrefix` is
+ * prepended to key arguments (GET/SET/DEL/UNLINK...) but not to a SCAN
+ * MATCH pattern, and SCAN replies carry the full physical key names.
+ */
+function createMockRedis(keyPrefix = ""): Redis {
+  const kp = (key: string) => keyPrefix + key;
   const store = new Map<string, string>();
   const ttls = new Map<string, number>();
 
   return {
-    get: vi.fn(async (key: string) => store.get(key) ?? null),
+    options: { keyPrefix },
+    get: vi.fn(async (key: string) => store.get(kp(key)) ?? null),
     set: vi.fn(async (key: string, value: string) => {
-      store.set(key, value);
+      store.set(kp(key), value);
       return "OK";
     }),
     psetex: vi.fn(async (key: string, ms: number, value: string) => {
-      store.set(key, value);
-      ttls.set(key, Date.now() + ms);
+      store.set(kp(key), value);
+      ttls.set(kp(key), Date.now() + ms);
       return "OK";
     }),
     del: vi.fn(async (...keys: string[]) => {
       for (const key of keys.flat()) {
-        store.delete(key);
+        store.delete(kp(key));
       }
       return keys.flat().length;
     }),
@@ -40,22 +47,22 @@ function createMockRedis(): Redis {
       const pipe = {
         get: vi.fn((key: string) => {
           commands.push(() => {
-            const val = store.get(key) ?? null;
+            const val = store.get(kp(key)) ?? null;
             return [null, val];
           });
           return pipe;
         }),
         set: vi.fn((key: string, value: string) => {
           commands.push(() => {
-            store.set(key, value);
+            store.set(kp(key), value);
             return [null, "OK"];
           });
           return pipe;
         }),
         psetex: vi.fn((key: string, ms: number, value: string) => {
           commands.push(() => {
-            store.set(key, value);
-            ttls.set(key, Date.now() + ms);
+            store.set(kp(key), value);
+            ttls.set(kp(key), Date.now() + ms);
             return [null, "OK"];
           });
           return pipe;
@@ -63,7 +70,16 @@ function createMockRedis(): Redis {
         del: vi.fn((...keys: string[]) => {
           commands.push(() => {
             for (const key of keys.flat()) {
-              store.delete(key);
+              store.delete(kp(key));
+            }
+            return [null, keys.flat().length];
+          });
+          return pipe;
+        }),
+        unlink: vi.fn((...keys: string[]) => {
+          commands.push(() => {
+            for (const key of keys.flat()) {
+              store.delete(kp(key));
             }
             return [null, keys.flat().length];
           });
@@ -482,13 +498,37 @@ describe("RedisAdapter", () => {
   });
 
   describe("mdel", () => {
-    it("should call DEL with all prefixed keys", async () => {
+    it("should UNLINK all prefixed keys", async () => {
       const prefixedAdapter = new RedisAdapter({
         client: mockRedis,
         prefix: "ns:",
       });
+      await mockRedis.set("ns:a", "1");
+      await mockRedis.set("ns:b", "2");
       await prefixedAdapter.mdel(["a", "b"]);
-      expect(mockRedis.del).toHaveBeenCalledWith("ns:a", "ns:b");
+      const pipe = (mockRedis.pipeline as ReturnType<typeof vi.fn>).mock
+        .results[0].value as { unlink: ReturnType<typeof vi.fn> };
+      expect(pipe.unlink).toHaveBeenCalledWith("ns:a", "ns:b");
+      expect(await mockRedis.get("ns:a")).toBeNull();
+    });
+
+    it("splits large deletes into bounded UNLINK commands", async () => {
+      const keys = Array.from({ length: 1201 }, (_, i) => `k${String(i)}`);
+      await adapter.mdel(keys);
+      const pipe = (mockRedis.pipeline as ReturnType<typeof vi.fn>).mock
+        .results[0].value as { unlink: ReturnType<typeof vi.fn> };
+      expect(pipe.unlink.mock.calls.map((c) => c.length)).toEqual([
+        500, 500, 201,
+      ]);
+      expect(mockRedis.del).not.toHaveBeenCalled();
+    });
+
+    it("rejects when a delete batch fails", async () => {
+      (mockRedis.pipeline as ReturnType<typeof vi.fn>).mockReturnValueOnce({
+        unlink: vi.fn().mockReturnThis(),
+        exec: vi.fn(async () => [[new Error("READONLY"), null]]),
+      });
+      await expect(adapter.mdel(["a"])).rejects.toThrow(AggregateError);
     });
 
     it("should be a no-op for empty keys", async () => {
@@ -552,6 +592,58 @@ describe("RedisAdapter", () => {
 
       await prefixedAdapter.delete("key1");
       expect(mockRedis.del).toHaveBeenCalledWith("cache:key1");
+    });
+  });
+
+  describe("client-level keyPrefix", () => {
+    let prefixedClient: Redis;
+    let a: RedisAdapter;
+
+    beforeEach(async () => {
+      prefixedClient = createMockRedis("app:");
+      a = new RedisAdapter({ client: prefixedClient, prefix: "cache:" });
+      await a.set("k1", "v1");
+      await a.set("k2", "v2");
+      // A key outside the adapter prefix, behind the same client prefix.
+      await prefixedClient.set("other", "x");
+    });
+
+    it("keys() finds entries stored behind the client prefix", async () => {
+      expect((await a.keys()).sort()).toEqual(["k1", "k2"]);
+      const scanCalls = (prefixedClient.scan as ReturnType<typeof vi.fn>).mock
+        .calls;
+      expect(scanCalls[0][2]).toBe("app:cache:*");
+    });
+
+    it("clear() deletes them without double-prefixing", async () => {
+      await a.clear();
+      expect(await a.get("k1")).toBeNull();
+      expect(await a.get("k2")).toBeNull();
+      expect(await a.keys()).toEqual([]);
+      expect(await prefixedClient.get("other")).toBe("x");
+    });
+
+    it("treats the client prefix as scoping clear() without an adapter prefix", async () => {
+      const unprefixed = new RedisAdapter({ client: prefixedClient });
+      await unprefixed.clear();
+      expect(await prefixedClient.get("other")).toBeNull();
+    });
+  });
+
+  describe("clear() on a large keyspace", () => {
+    it("deletes each SCAN page as it arrives", async () => {
+      const prefixed = new RedisAdapter({ client: mockRedis, prefix: "p:" });
+      const scan = mockRedis.scan as ReturnType<typeof vi.fn>;
+      scan
+        .mockResolvedValueOnce(["7", ["p:a", "p:b"]])
+        .mockResolvedValueOnce(["0", ["p:c"]]);
+      await prefixed.clear();
+      const pipelines = (mockRedis.pipeline as ReturnType<typeof vi.fn>).mock
+        .results as Array<{ value: { unlink: ReturnType<typeof vi.fn> } }>;
+      expect(pipelines.map((r) => r.value.unlink.mock.calls)).toEqual([
+        [["p:a", "p:b"]],
+        [["p:c"]],
+      ]);
     });
   });
 });

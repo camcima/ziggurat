@@ -263,6 +263,14 @@ export function runAdapterContractTests(
           const result = await adapter.keys();
           expect(result).toEqual(["key2"]);
         });
+
+        it("should exclude expired keys", async () => {
+          await adapter.set("expired", "value1", 1);
+          await adapter.set("live", "value2");
+          await new Promise((resolve) => setTimeout(resolve, 50));
+          // keys() must agree with get()/has(): an expired entry is absent.
+          expect(await adapter.keys()).toEqual(["live"]);
+        });
       });
     }
 

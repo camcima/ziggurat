@@ -224,9 +224,11 @@ export interface MemoryAdapterOptions extends AdapterTtlOptions {
    */
   checkPeriodMs?: number;
   /**
-   * Maximum number of keys; set() throws once exceeded. Default unlimited.
-   * Overwriting an existing key always succeeds even at capacity — only NEW
-   * keys beyond the cap cause set() to throw.
+   * Maximum number of keys (a positive integer); set() throws once exceeded.
+   * Default unlimited. Overwriting an existing key always succeeds even at
+   * capacity — only NEW keys beyond the cap cause set() to throw. Expired
+   * entries are reclaimed before a new key is refused, so the cap counts
+   * live entries. This is an admission limit, not LRU eviction.
    */
   maxKeys?: number;
   /**

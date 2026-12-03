@@ -201,6 +201,53 @@ describe("MemoryAdapter", () => {
       await expect(a.set("k3", "v3")).rejects.toThrow();
     });
 
+    it("reclaims expired entries before refusing a new key at maxKeys", async () => {
+      vi.useFakeTimers();
+      try {
+        const a = new MemoryAdapter({ maxKeys: 2 });
+        await a.set("k1", "v1", 100);
+        await a.set("k2", "v2", 100);
+        vi.advanceTimersByTime(200);
+        // Both entries expired but were never read; they must not hold the cap.
+        await expect(a.set("k3", "v3")).resolves.toBeUndefined();
+        await expect(a.set("k4", "v4")).resolves.toBeUndefined();
+        expect((await a.keys()).sort()).toEqual(["k3", "k4"]);
+        // The cap still applies to live entries.
+        await expect(a.set("k5", "v5")).rejects.toThrow();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keys() omits expired entries and frees their slots", async () => {
+      vi.useFakeTimers();
+      try {
+        const a = new MemoryAdapter();
+        await a.set("gone", "v", 100);
+        await a.set("live", "v");
+        vi.advanceTimersByTime(200);
+        expect(await a.keys()).toEqual(["live"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it.each([0, -1, 1.5, Number.NaN])(
+      "rejects maxKeys %s at construction",
+      (maxKeys) => {
+        expect(() => new MemoryAdapter({ maxKeys })).toThrow(/maxKeys/);
+      },
+    );
+
+    it.each([-1, Number.POSITIVE_INFINITY])(
+      "rejects checkPeriodMs %s at construction",
+      (checkPeriodMs) => {
+        expect(() => new MemoryAdapter({ checkPeriodMs })).toThrow(
+          /checkPeriodMs/,
+        );
+      },
+    );
+
     it("evicts expired entries periodically when checkPeriodMs is set", async () => {
       vi.useFakeTimers();
       try {

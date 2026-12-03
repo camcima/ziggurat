@@ -59,7 +59,7 @@ When you call `userCache.set("42", userData)`, the actual Redis key is `myapp:us
 
 The `clear()` method only deletes keys matching the adapter's prefix, so different prefixes are fully isolated.
 
-`clear()` and `flushAll()` both delete only keys under the adapter's `prefix`, using incremental `SCAN` (never `FLUSHDB`).
+`clear()` and `flushAll()` both delete only keys under the adapter's `prefix`, using incremental `SCAN` (never `FLUSHDB`). Each page of keys is deleted with `UNLINK` as it arrives, so memory stays bounded however many keys match. `mdel()` likewise splits large key lists into `UNLINK` commands of at most 500 keys, so no single command holds Redis's main thread for long.
 
 With an empty prefix there is nothing to scope to, so both methods **throw instead of running** — deleting every key in a possibly shared database is not something to do by accident:
 
@@ -73,6 +73,10 @@ await wipe.clear(); // scans and deletes everything
 ```
 
 Reads, writes, and single-key deletes are unaffected by this — only the two bulk operations are guarded.
+
+#### ioredis `keyPrefix`
+
+The adapter's `prefix` composes with the ioredis client's own `keyPrefix` option: a client created with `new Redis({ keyPrefix: "app:" })` and an adapter with `prefix: "users:"` store `get("42")` at `app:users:42`. ioredis applies `keyPrefix` to key arguments but not to `SCAN` patterns, so the adapter adds it to the pattern itself; `clear()`, `flushAll()` and `keys()` see exactly the keys the adapter wrote. A client `keyPrefix` also counts as scoping for the guard above, so an adapter without its own `prefix` clears only the keys behind the client's `keyPrefix`.
 
 ## How Data is Stored
 

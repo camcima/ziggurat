@@ -266,7 +266,7 @@ new MemoryAdapter(options?: MemoryAdapterOptions)
 | `defaultTtlMs`  | `number`                | _none_            | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
 | `maxTtlMs`      | `number`                | _none_            | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
 | `checkPeriodMs` | `number`                | _none_ (disabled) | Interval for proactive eviction of expired entries. Without it, expired entries are removed only on access. Prefer >= 1000.                    |
-| `maxKeys`       | `number`                | _unlimited_       | Maximum number of keys; `set()` throws once exceeded (overwriting an existing key still succeeds at capacity).                                 |
+| `maxKeys`       | `number`                | _unlimited_       | Maximum number of live keys; `set()` of a new key throws once reached (expired entries are reclaimed first; overwrites always succeed).        |
 | `serialization` | `"reference" \| "json"` | `"reference"`     | `"reference"` stores live object references (fastest); `"json"` JSON round-trips for cross-layer fidelity and mutation safety.                 |
 
 ```ts

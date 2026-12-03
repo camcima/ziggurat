@@ -1,6 +1,7 @@
 import NodeCache from "node-cache";
 import type { CacheEntry, MemoryAdapterOptions, TtlResult } from "./types.js";
 import { BaseCacheAdapter } from "./base-cache-adapter.js";
+import { parseCachedJson } from "./parse-cached-json.js";
 
 /**
  * JSON.stringify is declared as returning string, but returns undefined for
@@ -42,7 +43,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
 
     const value =
       this.serialization === "json"
-        ? (JSON.parse(raw as string) as T)
+        ? (parseCachedJson(raw as string) as T)
         : (raw as T);
     const ttl = this.cache.getTtl(key);
     return {

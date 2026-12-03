@@ -151,6 +151,8 @@ async get<T>(key: string): Promise<CacheEntry<T> | null> {
 }
 ```
 
+`decodeCacheEntry` also drops any `"__proto__"` key in the payload, at any depth. If your backend stores the value and its expiry separately (as the SQLite adapter does), parse the value with `parseCachedJson(raw)` instead of `JSON.parse` to get the same protection. It behaves exactly like `JSON.parse` otherwise, including throwing on invalid JSON.
+
 ## Using Your Adapter
 
 Once implemented, use it like any built-in adapter:

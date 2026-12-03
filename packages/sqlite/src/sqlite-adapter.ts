@@ -4,7 +4,7 @@ import type {
   CacheSetEntry,
   TtlResult,
 } from "@ziggurat-cache/core";
-import { BaseCacheAdapter } from "@ziggurat-cache/core";
+import { BaseCacheAdapter, parseCachedJson } from "@ziggurat-cache/core";
 import type Database from "better-sqlite3";
 
 // Max keys per IN(...) chunk. SQLite caps bound params at 999 (older
@@ -147,7 +147,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
 
     let parsed: T;
     try {
-      parsed = JSON.parse(row.value) as T;
+      parsed = parseCachedJson(row.value) as T;
     } catch {
       // Corrupt/legacy payload — drop this exact row and report a miss.
       this.stmtDelCorrupt.run(this.namespace, key, row.value);
@@ -235,7 +235,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
       for (const row of rows) {
         let parsed: T;
         try {
-          parsed = JSON.parse(row.value) as T;
+          parsed = parseCachedJson(row.value) as T;
         } catch {
           corruptRows.push({ key: row.key, value: row.value });
           continue;

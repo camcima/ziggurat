@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { decodeCacheEntry } from "../../src/index.js";
+import { decodeCacheEntry, parseCachedJson } from "../../src/index.js";
 
 describe("decodeCacheEntry", () => {
   it("decodes a permanent entry", () => {
@@ -85,5 +85,18 @@ describe("decodeCacheEntry", () => {
         expiresAt: null,
       });
     });
+  });
+});
+
+describe("parseCachedJson", () => {
+  it("parses like JSON.parse but drops __proto__ keys", () => {
+    expect(parseCachedJson('{"a":[1,{"__proto__":{"x":1},"b":2}]}')).toEqual({
+      a: [1, { b: 2 }],
+    });
+    expect(parseCachedJson('"plain"')).toBe("plain");
+  });
+
+  it("throws on invalid JSON", () => {
+    expect(() => parseCachedJson("{not json")).toThrow(SyntaxError);
   });
 });

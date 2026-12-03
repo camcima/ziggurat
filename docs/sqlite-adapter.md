@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS ziggurat_cache (
 
 - **WAL mode** is enabled for concurrent read performance.
 - **Prepared statements** are cached and reused for all operations.
-- Values are stored as JSON text; `expires_at` is a Unix timestamp in milliseconds.
+- Values are stored as JSON text; `expires_at` is a Unix timestamp in milliseconds. Any `"__proto__"` key in a stored value is dropped on read, as with the Redis and Memcache adapters.
 
 The adapter sets `journal_mode = WAL`, `synchronous = NORMAL`, and `busy_timeout` (5s by default) on the database you pass in. WAL mode persists on the database file — use a dedicated database file for the cache if that matters.
 

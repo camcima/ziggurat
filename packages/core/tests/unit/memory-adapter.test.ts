@@ -184,6 +184,20 @@ describe("MemoryAdapter", () => {
     });
   });
 
+  describe("json serialization and __proto__ keys", () => {
+    it("drops a __proto__ key carried by a value parsed elsewhere", async () => {
+      const a = new MemoryAdapter({ serialization: "json" });
+      // e.g. a request body: JSON.parse makes __proto__ an own property,
+      // which JSON.stringify then writes back out.
+      const value = JSON.parse(
+        '{"__proto__":{"isAdmin":true},"id":7}',
+      ) as object;
+      await a.set("k", value);
+      const read = (await a.get<Record<string, unknown>>("k"))!.value;
+      expect(Object.keys(read)).toEqual(["id"]);
+    });
+  });
+
   describe("eviction controls", () => {
     it("rejects set beyond maxKeys", async () => {
       const a = new MemoryAdapter({ maxKeys: 2 });

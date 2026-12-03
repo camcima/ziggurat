@@ -49,7 +49,9 @@ const userCache = new CacheManager({
 
 Different CacheManagers with different namespaces sharing the same adapters won't collide — `users:42` and `products:42` are distinct keys.
 
-Namespaces are joined with `:` and not escaped: namespace `"a"` + key `"b:c"` produces the same stored key as namespace `"a:b"` + key `"c"`. Avoid `:` in namespace values if your keys may contain it.
+Namespaces are joined with `:` and not escaped: namespace `"a"` + key `"b:c"` produces the same stored key as namespace `"a:b"` + key `"c"`, and a manager with namespace `"user"` and key `"profile:7"` shares an entry with an un-namespaced manager's `"user:profile:7"`. Avoid `:` in namespace values, and don't mix namespaced and un-namespaced managers on one backend.
+
+Keys are stored exactly as given, so **encode untrusted fragments** before building a key from them. With `` `search:${query}:page:${page}` ``, a `query` of `"x:page:1"` and a `page` of `"2"` collide with `query` `"x"`, `page` `"1:page:2"`, and the second caller is served the first caller's result. Encode each caller-supplied fragment (`encodeURIComponent` escapes `:`), or hash it, so distinct inputs cannot produce the same key. Hashing also keeps keys under backend limits such as memcached's 250 bytes.
 
 ## Backfill
 
@@ -61,8 +63,11 @@ Each target layer applies its own TTL policy to the copy it receives, capped by 
 - Target has no `defaultTtlMs` → the copy gets the source's remaining TTL.
 - Source entry is permanent → the target applies its own policy with nothing to cap it.
 - A target's `maxTtlMs` caps the result either way.
+- A source layer's `maxTtlMs` also caps the remaining lifetime.
 
-So L1 keeps its own staleness budget rather than inheriting L2's, and a backfilled copy never outlives the entry it was copied from. In a three-layer stack each target is computed independently — an L3 hit can backfill L1 with 10s and L2 with 60s from the same read.
+The remaining lifetime is read from the `expiresAt` recorded in the entry, not from the backend's own TTL. On a shared store, other writers set that value, and a writer whose clock runs fast records an expiry later than the real one. Give the memory layer a `maxTtlMs` (or `defaultTtlMs`), or set `maxTtlMs` on the shared layer, so a backfilled copy is bounded no matter what the entry claims.
+
+So L1 keeps its own staleness budget rather than inheriting L2's, and a backfilled copy does not outlive the entry it was copied from. In a three-layer stack each target is computed independently — an L3 hit can backfill L1 with 10s and L2 with 60s from the same read.
 
 ### Backfill Modes
 

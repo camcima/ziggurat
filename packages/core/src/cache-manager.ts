@@ -60,6 +60,12 @@ export class CacheManager {
     return [...this.layers];
   }
 
+  private static anyFulfilled(
+    results: readonly PromiseSettledResult<unknown>[],
+  ): boolean {
+    return results.some((r) => r.status === "fulfilled");
+  }
+
   private namespacedKey(key: string): string {
     return this.namespace ? `${this.namespace}:${key}` : key;
   }
@@ -71,13 +77,23 @@ export class CacheManager {
    * source entry passes no explicit TTL, leaving the target free to apply its
    * own policy. Layers that expose no ttlPolicy (custom adapters not built on
    * BaseCacheAdapter) receive the remaining lifetime unchanged.
+   *
+   * The remaining lifetime comes from the entry's recorded `expiresAt`, which
+   * a shared store's other writers control (and a writer with a fast clock
+   * skews). When the source layer declares a maxTtlMs, no entry it stored can
+   * legitimately outlive that, so the claim is capped there too.
    */
   private backfillTtlMs(
     layer: CacheAdapter,
     expiresAt: number | null,
+    source: CacheAdapter,
   ): number | undefined {
     if (expiresAt === null) return undefined;
-    const remainingMs = Math.max(0, expiresAt - Date.now());
+    let remainingMs = Math.max(0, expiresAt - Date.now());
+    const sourceMaxMs = source.ttlPolicy?.maxTtlMs;
+    if (sourceMaxMs !== undefined) {
+      remainingMs = Math.min(remainingMs, sourceMaxMs);
+    }
     const layerDefaultMs = layer.ttlPolicy?.defaultTtlMs;
     return layerDefaultMs === undefined
       ? remainingMs
@@ -129,7 +145,7 @@ export class CacheManager {
               layer.set(
                 nsKey,
                 entry.value,
-                this.backfillTtlMs(layer, entry.expiresAt),
+                this.backfillTtlMs(layer, entry.expiresAt, this.layers[i]),
               ),
             ),
           ).then((results) => {
@@ -177,6 +193,10 @@ export class CacheManager {
     );
     if (shouldEmit) {
       this.emitWriteErrors(results, key, "set");
+    }
+    // A write every layer rejected is reported only as `error` events, so
+    // `set` counts (and the otel metrics built on them) track real writes.
+    if (shouldEmit && CacheManager.anyFulfilled(results)) {
       this.events.emit("set", {
         key,
         namespace: this.namespace,
@@ -207,6 +227,8 @@ export class CacheManager {
 
     if (shouldEmit) {
       this.emitWriteErrors(results, key, "delete");
+    }
+    if (shouldEmit && CacheManager.anyFulfilled(results)) {
       this.events.emit("delete", {
         key,
         namespace: this.namespace,
@@ -388,7 +410,11 @@ export class CacheManager {
               foundInThisLayer.map(({ nsKey, entry }) => ({
                 key: nsKey,
                 value: entry.value,
-                ttlMs: this.backfillTtlMs(layer, entry.expiresAt),
+                ttlMs: this.backfillTtlMs(
+                  layer,
+                  entry.expiresAt,
+                  this.layers[i],
+                ),
               })),
             ),
           ),
@@ -450,6 +476,8 @@ export class CacheManager {
         entries.map((e) => e.key).join(","),
         "mset",
       );
+    }
+    if (shouldEmit && CacheManager.anyFulfilled(results)) {
       this.events.emit("mset", {
         keyCount: entries.length,
         namespace: this.namespace,
@@ -473,6 +501,8 @@ export class CacheManager {
 
     if (shouldEmit) {
       this.emitWriteErrors(results, keys.join(","), "mdel");
+    }
+    if (shouldEmit && CacheManager.anyFulfilled(results)) {
       this.events.emit("mdel", {
         keyCount: keys.length,
         namespace: this.namespace,

@@ -108,7 +108,7 @@ export class SqliteAdapter extends BaseCacheAdapter {
 
 The `get` method must return `{ value, expiresAt }` or `null`. The `expiresAt` field is a Unix timestamp in milliseconds, or `null` for entries that never expire.
 
-The CacheManager reads `expiresAt` to bound backfills: a copy written into a higher layer gets that layer's own `defaultTtlMs`, capped by your entry's remaining lifetime, so it never outlives the entry it came from. Returning `null` means the higher layer is free to apply its own policy with nothing to cap it.
+The CacheManager reads `expiresAt` to bound backfills: a copy written into a higher layer gets that layer's own `defaultTtlMs`, capped by your entry's remaining lifetime (and by your layer's `maxTtlMs`, if it declares one), so it does not outlive the entry it came from. Returning `null` means the higher layer is free to apply its own policy with nothing to cap it.
 
 ### 2. Handle Expiration
 

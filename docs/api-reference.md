@@ -40,7 +40,7 @@ new CacheManager(options: CacheManagerOptions)
 
 Queries layers sequentially from L1 to L*n*. Returns the first hit and backfills higher layers. Returns `null` on a complete miss.
 
-Each backfilled layer applies its own `defaultTtlMs`, capped by the source entry's remaining lifetime, so a layer keeps its own staleness budget and a copy never outlives its source. See [Backfill](core-concepts.md#backfill).
+Each backfilled layer applies its own `defaultTtlMs`, capped by the source entry's recorded remaining lifetime (and by the source layer's `maxTtlMs`, when set), so a layer keeps its own staleness budget and a copy does not outlive its source. See [Backfill](core-concepts.md#backfill).
 
 ```ts
 const entry = await cache.get<User>("user:42");
@@ -191,16 +191,16 @@ unsub();
 | --------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hit`           | `key`, `layerName`, `layerIndex`, `durationMs`                   | `get()` finds a value in any layer                                                                                                                               |
 | `miss`          | `key`, `durationMs`                                              | `get()` exhausts all layers                                                                                                                                      |
-| `set`           | `key`, `ttlMs`, `durationMs`                                     | `set()` writes to all layers                                                                                                                                     |
-| `delete`        | `key`, `durationMs`                                              | `delete()` removes from all layers                                                                                                                               |
+| `set`           | `key`, `ttlMs`, `durationMs`                                     | `set()` (or a `wrap()` store) finishes and at least one layer accepted the write; a write every layer rejected emits only `error` events                         |
+| `delete`        | `key`, `durationMs`                                              | `delete()` finishes and at least one layer accepted the delete                                                                                                   |
 | `error`         | `key`, `operation`, `layerName`, `layerIndex`, `error`           | Any layer throws during an operation                                                                                                                             |
 | `backfill`      | `key`, `sourceLayerName`, `sourceLayerIndex`, `targetLayerNames` | A backfill is **scheduled** after a lower-layer hit. Emitted before the writes settle; failures arrive separately as `error` events with `operation: "backfill"` |
 | `wrap:hit`      | `key`, `durationMs`                                              | `wrap()` finds a cached value                                                                                                                                    |
 | `wrap:miss`     | `key`, `durationMs`, `factoryDurationMs`                         | `wrap()` called the factory. Emitted when the call completes: `durationMs` covers lookup, factory, and awaited writes; `factoryDurationMs` the factory alone.    |
 | `wrap:coalesce` | `key`                                                            | `wrap()` joins an in-flight request                                                                                                                              |
 | `mget`          | `keys`, `hitCount`, `missCount`, `durationMs`                    | `mget()` completes                                                                                                                                               |
-| `mset`          | `keyCount`, `durationMs`                                         | `mset()` completes                                                                                                                                               |
-| `mdel`          | `keyCount`, `durationMs`                                         | `mdel()` completes                                                                                                                                               |
+| `mset`          | `keyCount`, `durationMs`                                         | `mset()` completes and at least one layer accepted the batch                                                                                                     |
+| `mdel`          | `keyCount`, `durationMs`                                         | `mdel()` completes and at least one layer accepted the batch                                                                                                     |
 
 All events include an optional `namespace` field when the manager has a namespace configured. `mget` reports its `keys`, `hitCount`, and `missCount` over the deduplicated key set, so repeating a key in one call does not inflate the counts.
 

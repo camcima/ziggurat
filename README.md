@@ -91,7 +91,7 @@ sequenceDiagram
 - **Errors fan out the same way.** If the factory fails, every waiting caller gets the error, and the next call starts fresh instead of caching the failure.
 - **Writes win over stale computations.** A `set` or `delete` that lands while a value is being computed stops that value from being written over the newer data.
 
-Coalescing works within one `CacheManager`, so ten instances can each run the factory once for the same key. Combined with a shared L2 that is usually plenty, since the instances that miss slightly later hit the value the first one wrote. Cross-process locking is tracked in [#62](https://github.com/camcima/ziggurat/issues/62).
+Coalescing works within one `CacheManager`, so ten instances can each run the factory once for the same key. Combined with a shared L2 that is usually plenty, since the instances that miss slightly later hit the value the first one wrote. Cross-process stampede protection (TTL jitter, early refresh, an optional distributed lock) is tracked in [#62](https://github.com/camcima/ziggurat/issues/62).
 
 ## Built for production
 

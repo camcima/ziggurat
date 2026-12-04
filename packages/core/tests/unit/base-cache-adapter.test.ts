@@ -285,3 +285,85 @@ describe("BaseCacheAdapter batch error propagation", () => {
     await expect(adapter.getTtl("a")).rejects.toThrow("get failed");
   });
 });
+
+/** Records how many backend operations run at once. */
+class ConcurrencyProbeAdapter extends InMemoryAdapter {
+  inFlight = 0;
+  maxInFlight = 0;
+  failKey: string | undefined;
+
+  constructor(limit?: number) {
+    super();
+    if (limit !== undefined) this.batchConcurrency = limit;
+  }
+
+  private async track<R>(key: string, op: () => Promise<R>): Promise<R> {
+    this.inFlight++;
+    this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      if (key === this.failKey) throw new Error(`failed: ${key}`);
+      return await op();
+    } finally {
+      this.inFlight--;
+    }
+  }
+
+  override async get<T>(key: string): Promise<CacheEntry<T> | null> {
+    return this.track(key, () => super.get<T>(key));
+  }
+
+  override async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
+    return this.track(key, () => super.set(key, value, ttlMs));
+  }
+
+  override async delete(key: string): Promise<void> {
+    return this.track(key, () => super.delete(key));
+  }
+}
+
+describe("BaseCacheAdapter batch concurrency", () => {
+  const keys = Array.from({ length: 20 }, (_, i) => `k${String(i)}`);
+
+  it("mset runs at most batchConcurrency writes at once", async () => {
+    const a = new ConcurrencyProbeAdapter(4);
+    await a.mset(keys.map((key) => ({ key, value: key })));
+    expect(a.maxInFlight).toBe(4);
+    expect((await a.mget(keys)).size).toBe(20);
+  });
+
+  it("mget runs at most batchConcurrency reads at once", async () => {
+    const a = new ConcurrencyProbeAdapter(4);
+    await a.mset(keys.map((key) => ({ key, value: key })));
+    a.maxInFlight = 0;
+    const result = await a.mget(keys);
+    expect(a.maxInFlight).toBe(4);
+    expect(result.size).toBe(20);
+  });
+
+  it("mdel runs at most batchConcurrency deletes at once", async () => {
+    const a = new ConcurrencyProbeAdapter(4);
+    await a.mset(keys.map((key) => ({ key, value: key })));
+    a.maxInFlight = 0;
+    await a.mdel(keys);
+    expect(a.maxInFlight).toBe(4);
+    expect((await a.mget(keys)).size).toBe(0);
+  });
+
+  it("bounds a large batch by default", async () => {
+    const a = new ConcurrencyProbeAdapter();
+    const many = Array.from({ length: 1000 }, (_, i) => `m${String(i)}`);
+    await a.mget(many);
+    expect(a.maxInFlight).toBeGreaterThan(1);
+    expect(a.maxInFlight).toBeLessThanOrEqual(64);
+  });
+
+  it("mset still attempts every entry when one fails, then rejects", async () => {
+    const a = new ConcurrencyProbeAdapter(4);
+    a.failKey = "k3";
+    await expect(
+      a.mset(keys.map((key) => ({ key, value: key }))),
+    ).rejects.toThrow("failed: k3");
+    expect((await a.mget(keys)).size).toBe(19);
+  });
+});

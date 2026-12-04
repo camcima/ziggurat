@@ -48,6 +48,8 @@ export class UserService {
 
 The decorator wraps the method with `CacheManager.wrap()`, providing stampede protection and multi-layer caching automatically.
 
+The key is used exactly as returned, in one keyspace shared by every `@Cached()` method in the app. Make each key name what the method returns (`user:profile:${id}`, not `user:${id}`), so two methods never read each other's entries.
+
 ## Async Configuration
 
 ```ts

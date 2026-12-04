@@ -28,9 +28,11 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
     name: string,
     value: number | undefined,
   ): void {
-    if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+    // Zero is rejected too: adapters drop writes whose effective TTL is
+    // <= 0, so a zero cap or default would silently store nothing.
+    if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
       throw new Error(
-        `${name} must be a finite, non-negative number of milliseconds (received ${String(value)}).`,
+        `${name} must be a finite, positive number of milliseconds (received ${String(value)}).`,
       );
     }
   }

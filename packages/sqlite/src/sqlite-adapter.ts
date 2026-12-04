@@ -12,6 +12,15 @@ import type Database from "better-sqlite3";
 // mdel binds batch.length + 1 (namespace). 900 stays safe under 999.
 const MAX_BATCH_PARAMS = 900;
 
+/**
+ * JSON.stringify is declared as returning string, but returns undefined for
+ * functions and symbols. Bound as-is, that becomes SQL NULL and fails the
+ * NOT NULL constraint on `value`.
+ */
+function stringifyOrUndefined(value: unknown): string | undefined {
+  return JSON.stringify(value);
+}
+
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -144,8 +153,8 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtClear = this.db.prepare(
       `DELETE FROM ${this.tableName} WHERE namespace = ?`,
     );
-    // has() and getTtl() skip rows whose value is not valid JSON, so they
-    // agree with get(), which reports such a row as a miss (and deletes it).
+    // has(), getTtl() and keys() skip rows whose value is not valid JSON, so
+    // they agree with get(), which reports such a row as a miss (and deletes it).
     this.stmtHas = this.db.prepare(
       `SELECT 1 FROM ${this.tableName} WHERE namespace = ? AND key = ? AND (expires_at IS NULL OR expires_at > ?) AND json_valid(value)`,
     );
@@ -153,7 +162,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
       `SELECT expires_at FROM ${this.tableName} WHERE namespace = ? AND key = ? AND json_valid(value)`,
     );
     this.stmtKeys = this.db.prepare(
-      `SELECT key FROM ${this.tableName} WHERE namespace = ? AND (expires_at IS NULL OR expires_at > ?)`,
+      `SELECT key FROM ${this.tableName} WHERE namespace = ? AND (expires_at IS NULL OR expires_at > ?) AND json_valid(value)`,
     );
     this.stmtFlushAll = this.db.prepare(`DELETE FROM ${this.tableName}`);
     this.stmtPurge = this.db.prepare(
@@ -198,16 +207,16 @@ export class SQLiteAdapter extends BaseCacheAdapter {
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/require-await
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
-    // undefined is never stored — JSON.stringify(undefined) is undefined,
-    // which the driver rejects as a bind parameter. Treat it as a no-op so
-    // every adapter agrees on what set(key, undefined) means.
+    // undefined is never stored. Treat it as a no-op so every adapter agrees
+    // on what set(key, undefined) means.
     if (value === undefined) return;
     const effectiveTtl = this.resolveTtl(ttlMs);
     // ttlMs <= 0 means already expired — don't store
     if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
     const expiresAt =
       effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
-    const serialized = JSON.stringify(value);
+    const serialized = stringifyOrUndefined(value);
+    if (serialized === undefined) return;
     this.stmtSet.run(this.namespace, key, serialized, expiresAt);
   }
 
@@ -319,7 +328,9 @@ export class SQLiteAdapter extends BaseCacheAdapter {
           if (effectiveTtl !== undefined && effectiveTtl <= 0) continue;
           const expiresAt =
             effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
-          const serialized = JSON.stringify(entry.value);
+          // Skipped, not thrown: one such entry must not roll back the batch.
+          const serialized = stringifyOrUndefined(entry.value);
+          if (serialized === undefined) continue;
           this.stmtSet.run(this.namespace, entry.key, serialized, expiresAt);
         }
       },

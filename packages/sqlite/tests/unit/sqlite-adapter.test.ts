@@ -421,6 +421,41 @@ describe("SQLiteAdapter", () => {
       expect(await a.getTtl("bad-expiring")).toEqual({ kind: "missing" });
       expect(await a.get("bad")).toBeNull();
     });
+
+    it("keys() omits a corrupt row, agreeing with get()", async () => {
+      const a = new SQLiteAdapter({ db });
+      await a.set("good", "v1");
+      db.prepare(
+        "INSERT INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)",
+      ).run("", "bad", "{not json", null);
+      expect(await a.keys()).toEqual(["good"]);
+    });
+  });
+
+  describe("values JSON cannot represent", () => {
+    // JSON.stringify returns undefined for functions and symbols, as it does
+    // for undefined itself; MemoryAdapter skips those writes too.
+    it.each([
+      ["a function", () => 1],
+      ["a symbol", Symbol("s")],
+    ])("set() of %s is a no-op", async (_label, value) => {
+      const a = new SQLiteAdapter({ db });
+      await expect(a.set("k", value)).resolves.toBeUndefined();
+      expect(await a.get("k")).toBeNull();
+      expect(await a.has("k")).toBe(false);
+    });
+
+    it("mset() skips such an entry and keeps the rest of the batch", async () => {
+      const a = new SQLiteAdapter({ db });
+      await a.mset<unknown>([
+        { key: "a", value: 1 },
+        { key: "fn", value: () => 1 },
+        { key: "b", value: 2 },
+      ]);
+      expect((await a.get("a"))?.value).toBe(1);
+      expect((await a.get("b"))?.value).toBe(2);
+      expect(await a.has("fn")).toBe(false);
+    });
   });
 
   describe("batch statement reuse", () => {

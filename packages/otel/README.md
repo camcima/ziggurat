@@ -31,7 +31,7 @@ cleanup();
 
 ```ts
 instrumentCacheManager(cache, {
-  meterName: "my-app", // Custom OTel meter name (default: "ziggurat-cache")
+  meterName: "my-app", // Custom OTel meter name (default: "ziggurat")
 });
 ```
 

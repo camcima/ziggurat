@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  AggregationTemporality,
   MeterProvider,
   InMemoryMetricExporter,
   PeriodicExportingMetricReader,
@@ -19,7 +20,7 @@ describe("instrumentCacheManager", () => {
   let meterProvider: MeterProvider;
 
   beforeEach(() => {
-    exporter = new InMemoryMetricExporter();
+    exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     reader = new PeriodicExportingMetricReader({
       exporter,
       exportIntervalMillis: 100,
@@ -54,6 +55,27 @@ describe("instrumentCacheManager", () => {
     }
     return undefined;
   }
+
+  it("records metrics when the MeterProvider is registered after instrumentation", async () => {
+    // e.g. instrumentCacheManager() at module top level, imported before the
+    // entry point starts the OTel SDK. The metrics API has no proxy provider,
+    // so instruments created before registration would stay no-ops.
+    metrics.disable();
+    const manager = new CacheManager({ layers: [new MemoryAdapter()] });
+    const cleanup = instrumentCacheManager(manager);
+    metrics.setGlobalMeterProvider(meterProvider);
+
+    await manager.set("key1", "value1");
+    await manager.get("key1");
+
+    const collected = await collectMetrics();
+    const hitPoint = findMetric(
+      collected,
+      "ziggurat.cache.hit",
+    )?.dataPoints.find((dp) => dp.attributes["cache.operation"] === "get");
+    expect(hitPoint?.value).toBe(1);
+    cleanup();
+  });
 
   it("should record hit counter on cache hit", async () => {
     const adapter = new MemoryAdapter();

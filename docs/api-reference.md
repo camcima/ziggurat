@@ -171,11 +171,11 @@ switch (result.kind) {
 
 Check existence across layers. Returns `true` on first hit.
 
-##### `on<K extends keyof CacheEventMap>(event: K, listener: (e: CacheEventMap[K]) => void | Promise<void>): () => void`
+##### `on<K extends keyof CacheEventMap>(event: K, listener: (e: CacheEventMap[K]) => unknown): () => void`
 
 Subscribe to cache events for observability. Returns an unsubscribe function. Events are emitted synchronously and have zero cost when no listeners are attached.
 
-Listeners are fire-and-forget: an `async` listener is not awaited, and neither a thrown error nor a rejected promise reaches the cache operation (or becomes an unhandled rejection). Each `on()` call is its own registration, so subscribing the same function twice delivers each event to it twice, and each returned unsubscribe function removes only its own registration (calling it again is a no-op). A listener added while an event is being dispatched first receives the next event, not the current one.
+Listeners are fire-and-forget: a return value is ignored, an `async` listener is not awaited, and neither a thrown error nor a rejected promise reaches the cache operation (or becomes an unhandled rejection). Each `on()` call is its own registration, so subscribing the same function twice delivers each event to it twice, and each returned unsubscribe function removes only its own registration (calling it again is a no-op). A listener added while an event is being dispatched first receives the next event, not the current one.
 
 ```ts
 // Track hit/miss ratio
@@ -263,13 +263,13 @@ new MemoryAdapter(options?: MemoryAdapterOptions)
 
 **`MemoryAdapterOptions`**:
 
-| Property        | Type                    | Default           | Description                                                                                                                                    |
-| --------------- | ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defaultTtlMs`  | `number`                | _none_            | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
-| `maxTtlMs`      | `number`                | _none_            | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
-| `checkPeriodMs` | `number`                | _none_ (disabled) | Interval for proactive eviction of expired entries. Without it, expired entries are removed only on access. Prefer >= 1000.                    |
-| `maxKeys`       | `number`                | _unlimited_       | Maximum number of live keys; `set()` of a new key throws once reached (expired entries are reclaimed first; overwrites always succeed).        |
-| `serialization` | `"reference" \| "json"` | `"reference"`     | `"reference"` stores live object references (fastest); `"json"` JSON round-trips for cross-layer fidelity and mutation safety.                 |
+| Property        | Type                    | Default           | Description                                                                                                                                                      |
+| --------------- | ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultTtlMs`  | `number`                | _none_            | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. Must be positive. |
+| `maxTtlMs`      | `number`                | _none_            | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
+| `checkPeriodMs` | `number`                | _none_ (disabled) | Interval for proactive eviction of expired entries. Without it, expired entries are removed only on access. Prefer >= 1000.                                      |
+| `maxKeys`       | `number`                | _unlimited_       | Maximum number of live keys; `set()` of a new key throws once reached (expired entries are reclaimed first; overwrites always succeed).                          |
+| `serialization` | `"reference" \| "json"` | `"reference"`     | `"reference"` stores live object references (fastest); `"json"` JSON round-trips for cross-layer fidelity and mutation safety.                                   |
 
 ```ts
 // Unbounded, no default TTL
@@ -353,13 +353,13 @@ new RedisAdapter(options: RedisAdapterOptions)
 
 **`RedisAdapterOptions`**:
 
-| Property               | Type              | Default      | Description                                                                                                                                    |
-| ---------------------- | ----------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client`               | `Redis` (ioredis) | _(required)_ | A configured ioredis client instance.                                                                                                          |
-| `prefix`               | `string`          | `""`         | Key prefix for infrastructure-level isolation. All keys are stored as `prefix + key`.                                                          |
-| `allowUnprefixedClear` | `boolean`         | `false`      | Permits `clear()`/`flushAll()` with no `prefix` configured. Without it they throw rather than deleting every key in the database.              |
-| `defaultTtlMs`         | `number`          | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
-| `maxTtlMs`             | `number`          | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
+| Property               | Type              | Default      | Description                                                                                                                                                      |
+| ---------------------- | ----------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client`               | `Redis` (ioredis) | _(required)_ | A configured ioredis client instance.                                                                                                                            |
+| `prefix`               | `string`          | `""`         | Key prefix for infrastructure-level isolation. All keys are stored as `prefix + key`.                                                                            |
+| `allowUnprefixedClear` | `boolean`         | `false`      | Permits `clear()`/`flushAll()` with no `prefix` configured. Without it they throw rather than deleting every key in the database.                                |
+| `defaultTtlMs`         | `number`          | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. Must be positive. |
+| `maxTtlMs`             | `number`          | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
 
 ```ts
 import Redis from "ioredis";

@@ -18,9 +18,12 @@ export class ZigguratModule {
       module: ZigguratModule,
       global: true,
       providers: [
+        // A factory, not useValue: Nest serializes dynamic-module metadata to
+        // build module tokens, and a live manager would drag every adapter's
+        // client handle (and its credentials) into that string.
         {
           provide: CACHE_MANAGER,
-          useValue: new CacheManager(options),
+          useFactory: () => new CacheManager(options),
         },
       ],
       exports: [CACHE_MANAGER],

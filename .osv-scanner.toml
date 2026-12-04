@@ -51,3 +51,11 @@ reason = "Dev-only transitive dep (release-it > proxy-agent > pac-proxy-agent > 
 id = "GHSA-ghv9-86vm-4v8m"
 ignoreUntil = 2026-12-12
 reason = "Windows-only batch-file argument injection in cross-spawn; dev-only transitive dep (eslint, release-it-pnpm > execa), CI runs on Linux. Fixed version blocked by the release-age cooldown until 2026-12-05."
+
+# Same fix (cross-spawn 7.1.0) and same cooldown as the entry above; this
+# advisory was published 2026-12-04, after the first one. Remove both entries
+# together when the lockfile is refreshed.
+[[IgnoredVulns]]
+id = "GHSA-m6qr-m48x-3xhh"
+ignoreUntil = 2026-12-12
+reason = "Windows-only argument injection in cross-spawn (backslashes before a double quote under cmd.exe); dev-only transitive dep (eslint, release-it-pnpm > execa), CI runs on Linux. Fixed version blocked by the release-age cooldown until 2026-12-05."

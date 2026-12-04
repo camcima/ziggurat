@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/camcima/ziggurat/compare/v0.6.0...v0.7.0) (2026-12-04)
+
+### Features
+
+* add adapter dispose(), CacheManager.close() and a NestJS shutdown hook ([#119](https://github.com/camcima/ziggurat/issues/119)) ([556c0df](https://github.com/camcima/ziggurat/commit/556c0dfdf4dff1fefde8495388e9b380f1e1b7aa)), closes [#60](https://github.com/camcima/ziggurat/issues/60)
+
+### Bug Fixes
+
+* an already-expired write removes the existing value instead of leaving it readable ([#118](https://github.com/camcima/ziggurat/issues/118)) ([6bee894](https://github.com/camcima/ziggurat/commit/6bee8942ccda133ad5610eb7e7867afa7b6ed2ba))
+* bound batch fan-out, survive late OTel SDK registration, document shared @Cached keys ([#116](https://github.com/camcima/ziggurat/issues/116)) ([30613ff](https://github.com/camcima/ziggurat/commit/30613ff065b922ec2e770ba80d4bad81ba48195d))
+* **core:** accept value-returning event listeners and typecheck tests in CI ([#117](https://github.com/camcima/ziggurat/issues/117)) ([e354f0a](https://github.com/camcima/ziggurat/commit/e354f0a1958023e49f9e9fb0accb68aadc97f526))
+* **core:** isolate MemoryAdapter keys from Object.prototype and gate the maxKeys sweep ([#113](https://github.com/camcima/ziggurat/issues/113)) ([9897c82](https://github.com/camcima/ziggurat/commit/9897c826d0fc92ae71267b5eee59c28050223d46))
+* follow-ups from the second deepsec scan (sqlite, nestjs, ttl policy, otel) ([#115](https://github.com/camcima/ziggurat/issues/115)) ([b609ac7](https://github.com/camcima/ziggurat/commit/b609ac76e9c0809a4e8e31e4762f2448d02cbad7))
+
 ## [0.6.0](https://github.com/camcima/ziggurat/compare/v0.5.0...v0.6.0) (2026-12-03)
 
 ### ⚠ BREAKING CHANGES

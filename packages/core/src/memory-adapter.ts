@@ -70,6 +70,12 @@ export class MemoryAdapter extends BaseCacheAdapter {
     this.cache.close();
   }
 
+  /** Stop the periodic expiry-check timer, as close() does. */
+  // eslint-disable-next-line @typescript-eslint/require-await
+  override async dispose(): Promise<void> {
+    this.close();
+  }
+
   // eslint-disable-next-line @typescript-eslint/require-await
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
     const k = storeKey(key);

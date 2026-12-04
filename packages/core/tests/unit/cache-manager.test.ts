@@ -1133,3 +1133,40 @@ describe("constructor validation", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("CacheManager.close", () => {
+  it("disposes every layer", async () => {
+    const l1 = new MemoryAdapter();
+    const l2 = new MemoryAdapter();
+    const d1 = vi.spyOn(l1, "dispose");
+    const d2 = vi.spyOn(l2, "dispose");
+    await new CacheManager({ layers: [l1, l2] }).close();
+    expect(d1).toHaveBeenCalledOnce();
+    expect(d2).toHaveBeenCalledOnce();
+  });
+
+  it("skips a layer whose adapter has no dispose()", async () => {
+    // A custom adapter implementing CacheAdapter directly may omit it.
+    const bare = new MemoryAdapter() as CacheAdapter;
+    Object.defineProperty(bare, "dispose", { value: undefined });
+    const other = new MemoryAdapter();
+    const disposed = vi.spyOn(other, "dispose");
+    await expect(
+      new CacheManager({ layers: [bare, other] }).close(),
+    ).resolves.toBeUndefined();
+    expect(disposed).toHaveBeenCalledOnce();
+  });
+
+  it("disposes the other layers when one fails, then rejects", async () => {
+    const failing = new MemoryAdapter();
+    vi.spyOn(failing, "dispose").mockRejectedValue(new Error("boom"));
+    const other = new MemoryAdapter();
+    const disposed = vi.spyOn(other, "dispose");
+    const closing = new CacheManager({ layers: [failing, other] }).close();
+    await expect(closing).rejects.toBeInstanceOf(AggregateError);
+    await expect(closing).rejects.toThrow(
+      /1 of 2 layer\(s\) failed to dispose/,
+    );
+    expect(disposed).toHaveBeenCalledOnce();
+  });
+});

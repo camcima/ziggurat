@@ -60,6 +60,29 @@ export class CacheManager {
     return [...this.layers];
   }
 
+  /**
+   * Dispose every layer whose adapter implements dispose(), releasing what
+   * the library started (such as MemoryAdapter's expiry timer). Clients the
+   * caller passed to an adapter stay open. Every layer is attempted; if any
+   * fail, this rejects with an AggregateError of their errors afterwards.
+   */
+  async close(): Promise<void> {
+    const results = await Promise.allSettled(
+      this.layers.map(async (layer) => {
+        await layer.dispose?.();
+      }),
+    );
+    const failures = results.filter(
+      (r): r is PromiseRejectedResult => r.status === "rejected",
+    );
+    if (failures.length > 0) {
+      throw new AggregateError(
+        failures.map((f) => f.reason as unknown),
+        `${String(failures.length)} of ${String(this.layers.length)} layer(s) failed to dispose`,
+      );
+    }
+  }
+
   private static anyFulfilled(
     results: readonly PromiseSettledResult<unknown>[],
   ): boolean {

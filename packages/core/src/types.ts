@@ -51,6 +51,12 @@ export interface CacheAdapter {
   mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void>;
   mdel(keys: readonly string[]): Promise<void>;
   flushAll(): Promise<void>;
+  /**
+   * Release what the adapter itself started (timers, owned connections).
+   * Optional, so adapters implementing this interface directly stay valid.
+   * A client handed to the adapter by the caller is the caller's to close.
+   */
+  dispose?(): Promise<void>;
 }
 
 export interface StampedeConfig {

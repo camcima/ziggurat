@@ -93,8 +93,11 @@ export class MemoryAdapter extends BaseCacheAdapter {
     // adapter treats the write as a no-op (get/has/keys all report a miss).
     if (value === undefined) return;
     const effectiveTtl = this.resolveTtl(ttlMs);
-    // ttlMs <= 0 means already expired — don't store
-    if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
+    // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+    if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+      this.cache.del(storeKey(key));
+      return;
+    }
     let stored: unknown = value;
     if (this.serialization === "json") {
       // Functions and symbols serialize to undefined — skip those writes so

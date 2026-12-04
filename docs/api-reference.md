@@ -54,6 +54,8 @@ if (entry) {
 
 Writes the value to **all** layers. TTL is in milliseconds. Omit to fall back to each layer's `defaultTtlMs`, or to no expiration when a layer has none.
 
+A `ttlMs` of `0` or less means the value is already expired: nothing is stored, and any existing value for the key is removed, as with `delete`. This keeps `set(key, value, deadline - Date.now())` from leaving the previous value readable once the deadline has passed.
+
 ```ts
 await cache.set("user:42", userData, 300_000);
 ```
@@ -386,7 +388,7 @@ Implements the full `CacheAdapter` interface.
 - **`delete`**: Deletes the prefixed key.
 - **`clear`**: Scans for all keys matching the prefix pattern and deletes them using a pipeline. Pipeline command failures throw `AggregateError`. Throws when no `prefix` is configured unless `allowUnprefixedClear` is set.
 - **`mget`**: Uses a pipeline for batch reads. Per-key read errors are skipped and the successful entries are returned — this means `mget()` may return a partial result map rather than rejecting the entire batch. If every command in the pipeline fails, `mget()` rejects with an `AggregateError`.
-- **`mset`**: Uses a pipeline for batch writes. Entries with `ttlMs <= 0` are skipped. Pipeline command failures throw `AggregateError`.
+- **`mset`**: Uses a pipeline for batch writes. Entries with `ttlMs <= 0` are not stored, and any existing value for those keys is deleted in the same pipeline. Pipeline command failures throw `AggregateError`.
 
 See [Redis Adapter](redis-adapter.md) for detailed usage.
 

@@ -95,8 +95,11 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     // envelope without a value would read back as a hit carrying undefined.
     if (value === undefined) return;
     const effectiveTtl = this.resolveTtl(ttlMs) ?? this.clientDefaultTtlMs;
-    // ttlMs <= 0 means already expired — don't store
-    if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
+    // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+    if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+      await this.delete(key);
+      return;
+    }
     const expiresAt =
       effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     const serialized = JSON.stringify({ value, expiresAt });

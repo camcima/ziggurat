@@ -84,7 +84,10 @@ export class SqliteAdapter extends BaseCacheAdapter {
     // resolveTtl applies defaultTtlMs and maxTtlMs from the options you
     // passed to super(); an explicit ttlMs wins over defaultTtlMs.
     const effectiveTtl = this.resolveTtl(ttlMs);
-    if (effectiveTtl !== undefined && effectiveTtl <= 0) return; // already expired
+    // Already expired: remove any existing value, don't leave it readable.
+    if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+      return this.delete(key);
+    }
     const expiresAt =
       effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     this.db
@@ -178,7 +181,7 @@ Ziggurat validates every built-in adapter against a shared contract suite (`pack
 - `get` returns `null` on a miss
 - `get` returns a `CacheEntry` with correct `value` and `expiresAt`
 - `set` stores and overwrites values, and treats `undefined` as a no-op
-- `set` with TTL sets correct `expiresAt`; `ttlMs <= 0` is not stored
+- `set` with TTL sets correct `expiresAt`; `ttlMs <= 0` is not stored and removes any existing value for the key
 - TTL expiration removes entries
 - `delete` removes a specific key, `clear` removes all keys
 - `mget`/`mset`/`mdel` batch semantics, including skipping `undefined` values

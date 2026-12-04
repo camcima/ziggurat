@@ -387,6 +387,55 @@ export function runAdapterContractTests(
         await expect(adapter.flushAll()).resolves.not.toThrow();
       });
     });
+
+    // Keys are arbitrary strings, often built from request input. A store
+    // backed by a plain object would resolve these through Object.prototype.
+    describe("keys that name Object.prototype members", () => {
+      const prototypeKeys = [
+        "__proto__",
+        "constructor",
+        "toString",
+        "valueOf",
+        "hasOwnProperty",
+        "isPrototypeOf",
+        "propertyIsEnumerable",
+        "toLocaleString",
+        "__defineGetter__",
+        "__defineSetter__",
+        "__lookupGetter__",
+        "__lookupSetter__",
+      ];
+
+      it.each(prototypeKeys)("%s is a miss until written", async (key) => {
+        expect(await adapter.get(key)).toBeNull();
+        expect(await adapter.has(key)).toBe(false);
+        expect((await adapter.getTtl(key)).kind).toBe("missing");
+      });
+
+      it.each(prototypeKeys)(
+        "%s round-trips like any other key",
+        async (key) => {
+          await adapter.set(key, { n: 1 }, 60000);
+          const entry = await adapter.get<{ n: number }>(key);
+          expect(entry?.value).toEqual({ n: 1 });
+          expect(typeof entry?.expiresAt).toBe("number");
+          expect(await adapter.has(key)).toBe(true);
+          expect((await adapter.getTtl(key)).kind).toBe("expiring");
+          if (supportsKeys) expect(await adapter.keys()).toEqual([key]);
+
+          await adapter.delete(key);
+          expect(await adapter.get(key)).toBeNull();
+          expect(await adapter.has(key)).toBe(false);
+        },
+      );
+
+      it("writing __proto__ does not leak into other keys", async () => {
+        await adapter.set("__proto__", { v: "poison", t: 0 });
+        expect(await adapter.get("v")).toBeNull();
+        expect(await adapter.get("t")).toBeNull();
+        if (supportsKeys) expect(await adapter.keys()).toEqual(["__proto__"]);
+      });
+    });
   });
 }
 

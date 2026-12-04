@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import NodeCache from "node-cache";
 import { MemoryAdapter } from "../../src/memory-adapter.js";
 
 describe("MemoryAdapter", () => {
@@ -196,6 +197,30 @@ describe("MemoryAdapter", () => {
       const read = (await a.get<Record<string, unknown>>("k"))!.value;
       expect(Object.keys(read)).toEqual(["id"]);
     });
+
+    it("reports a miss for an unwritten prototype-named key in json mode", async () => {
+      const a = new MemoryAdapter({ serialization: "json" });
+      expect(await a.get("valueOf")).toBeNull();
+    });
+  });
+
+  describe("empty-string key", () => {
+    it("reports the TTL of an entry stored under the empty key", async () => {
+      await adapter.set("", "v", 60_000);
+      const entry = await adapter.get<string>("");
+      expect(entry?.value).toBe("v");
+      expect(typeof entry?.expiresAt).toBe("number");
+      expect(await adapter.has("")).toBe(true);
+      expect((await adapter.getTtl("")).kind).toBe("expiring");
+      expect(await adapter.keys()).toEqual([""]);
+    });
+
+    it("deletes the empty key", async () => {
+      await adapter.set("", "v");
+      await adapter.delete("");
+      expect(await adapter.get("")).toBeNull();
+      expect((await adapter.getTtl("")).kind).toBe("missing");
+    });
   });
 
   describe("eviction controls", () => {
@@ -229,6 +254,44 @@ describe("MemoryAdapter", () => {
         // The cap still applies to live entries.
         await expect(a.set("k5", "v5")).rejects.toThrow();
       } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("deleting a prototype-named key never frees capacity", async () => {
+      const a = new MemoryAdapter({ maxKeys: 2 });
+      for (let i = 0; i < 5; i++) await a.delete("constructor");
+      await a.set("k1", "v1");
+      await a.set("k2", "v2");
+      await expect(a.set("k3", "v3")).rejects.toThrow();
+    });
+
+    it("rewriting a prototype-named key never frees capacity", async () => {
+      const a = new MemoryAdapter({ maxKeys: 2 });
+      for (let i = 0; i < 5; i++) await a.set("toString", i);
+      await a.set("k1", "v1");
+      await expect(a.set("k2", "v2")).rejects.toThrow();
+    });
+
+    it("does not sweep the keyspace when no entry can have expired", async () => {
+      vi.useFakeTimers();
+      const keysSpy = vi.spyOn(NodeCache.prototype, "keys");
+      try {
+        const a = new MemoryAdapter({ maxKeys: 2 });
+        await a.set("permanent", "v");
+        await a.set("long", "v", 60_000);
+        vi.advanceTimersByTime(1000);
+        for (let i = 0; i < 3; i++) {
+          await expect(a.set(`new${String(i)}`, "v")).rejects.toThrow();
+        }
+        expect(keysSpy).not.toHaveBeenCalled();
+
+        // Once the TTL entry is due, the next admission reclaims it.
+        vi.advanceTimersByTime(60_000);
+        await expect(a.set("fresh", "v")).resolves.toBeUndefined();
+        expect((await a.keys()).sort()).toEqual(["fresh", "permanent"]);
+      } finally {
+        keysSpy.mockRestore();
         vi.useRealTimers();
       }
     });

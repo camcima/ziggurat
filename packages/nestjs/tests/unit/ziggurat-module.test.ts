@@ -47,6 +47,22 @@ describe("ZigguratModule", () => {
     });
   });
 
+  describe("forRoot metadata", () => {
+    // Nest serializes dynamic-module metadata to build module tokens (Nest
+    // 10's default, and JSON.stringify under Devtools' snapshot: true). The
+    // live manager, and the client handles inside its adapters, must not be
+    // reachable from it.
+    it("keeps the CacheManager and its adapters out of the metadata", () => {
+      const adapter = new MemoryAdapter();
+      const client: Record<string, unknown> = { password: "secret" };
+      client.self = client;
+      Object.assign(adapter, { client });
+      const dynamicModule = ZigguratModule.forRoot({ layers: [adapter] });
+      const serialized = JSON.stringify(dynamicModule);
+      expect(serialized).not.toContain("secret");
+    });
+  });
+
   describe("forRootAsync", () => {
     it("should provide CacheManager via async factory", async () => {
       const module = await Test.createTestingModule({

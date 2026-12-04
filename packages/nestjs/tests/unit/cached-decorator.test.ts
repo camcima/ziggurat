@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { describe, it, expect, beforeEach } from "vitest";
 import { Test } from "@nestjs/testing";
 import { Injectable, SetMetadata } from "@nestjs/common";
+import { PROPERTY_DEPS_METADATA } from "@nestjs/common/constants.js";
 import { ZigguratModule } from "../../src/ziggurat.module.js";
 import { Cached } from "../../src/cached.decorator.js";
 import { CACHE_MANAGER } from "../../src/constants.js";
@@ -124,6 +125,13 @@ describe("@Cached() decorator", () => {
       expect(manual.callCount).toBe(0);
     });
 
+    it("rejects with the same guidance when the method is called detached", async () => {
+      const detached = service.getData;
+      await expect(detached("1")).rejects.toThrow(
+        /@Cached\(\) on <unknown>\.getData has no CacheManager.*on its instance/s,
+      );
+    });
+
     it("works once a CacheManager is assigned explicitly", async () => {
       const manual = new TestService();
       Object.assign(manual, {
@@ -146,6 +154,51 @@ describe("@Cached() decorator", () => {
       await expect(module.get(TestService).getData("1")).rejects.toThrow(
         /has no CacheManager/,
       );
+    });
+  });
+
+  describe("unsupported targets", () => {
+    it("throws at decoration time on a static method", () => {
+      expect(() => {
+        class WithStatic {
+          @Cached({ key: () => "k" })
+          static async load(): Promise<number> {
+            return 1;
+          }
+        }
+        return WithStatic;
+      }).toThrow(/@Cached\(\) on WithStatic\.load: static methods/);
+    });
+
+    it("does not register DI metadata on the global Function", () => {
+      const injected = (): number =>
+        (
+          (Reflect.getMetadata(PROPERTY_DEPS_METADATA, Function) as
+            unknown[] | undefined) ?? []
+        ).length;
+      const before = injected();
+      expect(() => {
+        class WithStatic {
+          @Cached({ key: () => "k" })
+          static async load(): Promise<number> {
+            return 1;
+          }
+        }
+        return WithStatic;
+      }).toThrow();
+      expect(injected()).toBe(before);
+    });
+
+    it("throws at decoration time on an accessor", () => {
+      expect(() => {
+        class WithGetter {
+          @Cached({ key: () => "k" })
+          get value(): Promise<number> {
+            return Promise.resolve(1);
+          }
+        }
+        return WithGetter;
+      }).toThrow(/@Cached\(\) on WithGetter\.value: only methods/);
     });
   });
 });

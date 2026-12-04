@@ -209,24 +209,33 @@ describe("TTL resolution (defaultTtlMs / maxTtlMs)", () => {
   describe("constructor validation", () => {
     it("throws when maxTtlMs is NaN", () => {
       expect(() => new TtlProbeAdapter({ maxTtlMs: NaN })).toThrow(
-        "maxTtlMs must be a finite, non-negative number of milliseconds",
+        "maxTtlMs must be a finite, positive number of milliseconds",
       );
     });
 
     it("throws when maxTtlMs is Infinity", () => {
       expect(() => new TtlProbeAdapter({ maxTtlMs: Infinity })).toThrow(
-        "maxTtlMs must be a finite, non-negative number of milliseconds",
+        "maxTtlMs must be a finite, positive number of milliseconds",
       );
     });
 
     it("throws when defaultTtlMs is negative", () => {
       expect(() => new TtlProbeAdapter({ defaultTtlMs: -1 })).toThrow(
-        "defaultTtlMs must be a finite, non-negative number of milliseconds",
+        "defaultTtlMs must be a finite, positive number of milliseconds",
       );
     });
 
-    it("does not throw when maxTtlMs is 0", () => {
-      expect(() => new TtlProbeAdapter({ maxTtlMs: 0 })).not.toThrow();
+    // A zero cap or default would silently drop every write it applies to.
+    it("throws when maxTtlMs is 0", () => {
+      expect(() => new TtlProbeAdapter({ maxTtlMs: 0 })).toThrow(
+        "maxTtlMs must be a finite, positive number of milliseconds",
+      );
+    });
+
+    it("throws when defaultTtlMs is 0", () => {
+      expect(() => new TtlProbeAdapter({ defaultTtlMs: 0 })).toThrow(
+        "defaultTtlMs must be a finite, positive number of milliseconds",
+      );
     });
   });
 });

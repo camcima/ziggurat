@@ -109,7 +109,10 @@ The decorator receives the `CacheManager` through Nest property injection, and N
 
 - on a `useFactory` or `useValue` provider,
 - on an instance created with `new` (for example in a plain unit test; see [Testing](#testing)),
-- from the class constructor.
+- from the class constructor,
+- through a detached reference (`const fn = service.getUser; fn(id)`, or `ids.map(service.getUser)`), which leaves the method without its instance.
+
+Only instance methods can be decorated. Applying `@Cached()` to a static method or an accessor throws when the class is defined.
 
 ### Options
 

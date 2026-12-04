@@ -211,8 +211,11 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     // on what set(key, undefined) means.
     if (value === undefined) return;
     const effectiveTtl = this.resolveTtl(ttlMs);
-    // ttlMs <= 0 means already expired — don't store
-    if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
+    // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+    if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+      this.stmtDel.run(this.namespace, key);
+      return;
+    }
     const expiresAt =
       effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     const serialized = stringifyOrUndefined(value);
@@ -324,8 +327,11 @@ export class SQLiteAdapter extends BaseCacheAdapter {
           // undefined is never stored — see set().
           if (entry.value === undefined) continue;
           const effectiveTtl = this.resolveTtl(entry.ttlMs);
-          // ttlMs <= 0 means already expired — don't store
-          if (effectiveTtl !== undefined && effectiveTtl <= 0) continue;
+          // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+          if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+            this.stmtDel.run(this.namespace, entry.key);
+            continue;
+          }
           const expiresAt =
             effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
           // Skipped, not thrown: one such entry must not roll back the batch.

@@ -81,8 +81,11 @@ export class RedisAdapter extends BaseCacheAdapter {
     // envelope without a value would read back as a hit carrying undefined.
     if (value === undefined) return;
     const effectiveTtl = this.resolveTtl(ttlMs);
-    // ttlMs <= 0 means already expired — don't store
-    if (effectiveTtl !== undefined && effectiveTtl <= 0) return;
+    // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+    if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+      await this.delete(key);
+      return;
+    }
     const ttlInt =
       effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
     const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
@@ -235,13 +238,17 @@ export class RedisAdapter extends BaseCacheAdapter {
       // undefined is never stored — see set().
       if (entry.value === undefined) continue;
       const effectiveTtl = this.resolveTtl(entry.ttlMs);
-      // ttlMs <= 0 means already expired — don't store
-      if (effectiveTtl !== undefined && effectiveTtl <= 0) continue;
+      const prefixed = this.prefixedKey(entry.key);
+      // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+      if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+        pipeline.del(prefixed);
+        queued++;
+        continue;
+      }
       const ttlInt =
         effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
       const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
       const serialized = JSON.stringify({ value: entry.value, expiresAt });
-      const prefixed = this.prefixedKey(entry.key);
 
       if (ttlInt !== undefined) {
         pipeline.psetex(prefixed, ttlInt, serialized);

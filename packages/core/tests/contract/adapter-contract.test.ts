@@ -154,6 +154,18 @@ export function runAdapterContractTests(
         const result = await adapter.get<string>("key1");
         expect(result).toBeNull();
       });
+
+      // An already-expired write replaces the key with nothing: a reader must
+      // not keep seeing the value it was meant to overwrite.
+      it.each([0, -1000])(
+        "should remove an existing value when ttlMs is %s",
+        async (ttlMs) => {
+          await adapter.set("key1", "old", 60000);
+          await adapter.set("key1", "new", ttlMs);
+          expect(await adapter.get("key1")).toBeNull();
+          expect(await adapter.has("key1")).toBe(false);
+        },
+      );
     });
 
     describe("delete", () => {
@@ -336,6 +348,19 @@ export function runAdapterContractTests(
         expect(await adapter.get("a")).toBeNull();
         expect((await adapter.get<number>("b"))!.value).toBe(2);
       });
+
+      it.each([0, -1000])(
+        "should remove an existing value when an entry's ttlMs is %s",
+        async (ttlMs) => {
+          await adapter.set("a", "old", 60000);
+          await adapter.mset<unknown>([
+            { key: "a", value: "new", ttlMs },
+            { key: "b", value: 2 },
+          ]);
+          expect(await adapter.get("a")).toBeNull();
+          expect((await adapter.get<number>("b"))!.value).toBe(2);
+        },
+      );
 
       it("should skip undefined values without failing the batch", async () => {
         await adapter.mset([

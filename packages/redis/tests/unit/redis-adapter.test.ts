@@ -447,10 +447,23 @@ describe("RedisAdapter", () => {
         pipe,
       );
       await adapter.mset([
+        { key: "a", value: undefined },
+        { key: "b", value: undefined },
+      ]);
+      expect(pipe.exec).not.toHaveBeenCalled();
+    });
+
+    it("should queue a DEL for each already-expired entry", async () => {
+      const pipe = mockRedis.pipeline();
+      (mockRedis.pipeline as ReturnType<typeof vi.fn>).mockReturnValueOnce(
+        pipe,
+      );
+      await adapter.mset([
         { key: "a", value: 1, ttlMs: 0 },
         { key: "b", value: 2, ttlMs: -5 },
       ]);
-      expect(pipe.exec).not.toHaveBeenCalled();
+      expect(pipe.del).toHaveBeenCalledTimes(2);
+      expect(pipe.exec).toHaveBeenCalledOnce();
     });
 
     it("should throw when pipeline returns command errors", async () => {

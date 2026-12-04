@@ -1,4 +1,9 @@
-import { metrics, type Attributes } from "@opentelemetry/api";
+import {
+  metrics,
+  type Attributes,
+  type Meter,
+  type MeterProvider,
+} from "@opentelemetry/api";
 import type { CacheManager } from "@ziggurat-cache/core";
 
 export interface InstrumentationOptions {
@@ -19,12 +24,12 @@ function withNamespace(
     : { ...attributes, "cache.namespace": namespace };
 }
 
-export function instrumentCacheManager(
-  cacheManager: CacheManager,
-  options?: InstrumentationOptions,
-): () => void {
-  const meter = metrics.getMeter(options?.meterName ?? "ziggurat");
-
+/**
+ * The metrics API has no proxy provider: instruments created from the no-op
+ * provider stay no-ops after an SDK registers. Building them per provider
+ * lets instrumentCacheManager() run before the SDK starts.
+ */
+function createInstruments(meter: Meter) {
   const hitCounter = meter.createCounter("ziggurat.cache.hit", {
     description: "Number of cache hits",
   });
@@ -76,6 +81,41 @@ export function instrumentCacheManager(
     description: "Number of cache mdel operations",
   });
 
+  return {
+    hitCounter,
+    missCounter,
+    setCounter,
+    deleteCounter,
+    errorCounter,
+    backfillCounter,
+    wrapHitCounter,
+    wrapMissCounter,
+    wrapCoalesceCounter,
+    durationHistogram,
+    factoryDurationHistogram,
+    mgetCounter,
+    msetCounter,
+    mdelCounter,
+  };
+}
+
+export function instrumentCacheManager(
+  cacheManager: CacheManager,
+  options?: InstrumentationOptions,
+): () => void {
+  const meterName = options?.meterName ?? "ziggurat";
+  let provider: MeterProvider | undefined;
+  let instruments: ReturnType<typeof createInstruments> | undefined;
+  /** The instruments for the currently registered global MeterProvider. */
+  const current = (): ReturnType<typeof createInstruments> => {
+    const registered = metrics.getMeterProvider();
+    if (instruments === undefined || registered !== provider) {
+      provider = registered;
+      instruments = createInstruments(registered.getMeter(meterName));
+    }
+    return instruments;
+  };
+
   const unsubscribers: Array<() => void> = [];
 
   unsubscribers.push(
@@ -84,8 +124,8 @@ export function instrumentCacheManager(
         "cache.layer": e.layerName,
         "cache.operation": "get",
       });
-      hitCounter.add(1, attributes);
-      durationHistogram.record(e.durationMs, attributes);
+      current().hitCounter.add(1, attributes);
+      current().durationHistogram.record(e.durationMs, attributes);
     }),
   );
 
@@ -94,15 +134,15 @@ export function instrumentCacheManager(
       const attributes = withNamespace(e.namespace, {
         "cache.operation": "get",
       });
-      missCounter.add(1, attributes);
-      durationHistogram.record(e.durationMs, attributes);
+      current().missCounter.add(1, attributes);
+      current().durationHistogram.record(e.durationMs, attributes);
     }),
   );
 
   unsubscribers.push(
     cacheManager.on("set", (e) => {
-      setCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().setCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "set" }),
       );
@@ -111,8 +151,8 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("delete", (e) => {
-      deleteCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().deleteCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "delete" }),
       );
@@ -121,7 +161,7 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("error", (e) => {
-      errorCounter.add(
+      current().errorCounter.add(
         1,
         withNamespace(e.namespace, {
           "cache.layer": e.layerName,
@@ -133,7 +173,7 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("backfill", (e) => {
-      backfillCounter.add(
+      current().backfillCounter.add(
         1,
         withNamespace(e.namespace, {
           "cache.source_layer": e.sourceLayerName,
@@ -144,8 +184,8 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("wrap:hit", (e) => {
-      wrapHitCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().wrapHitCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "wrap" }),
       );
@@ -154,12 +194,12 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("wrap:miss", (e) => {
-      wrapMissCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().wrapMissCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "wrap" }),
       );
-      factoryDurationHistogram.record(
+      current().factoryDurationHistogram.record(
         e.factoryDurationMs,
         withNamespace(e.namespace),
       );
@@ -168,7 +208,7 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("wrap:coalesce", (e) => {
-      wrapCoalesceCounter.add(1, withNamespace(e.namespace));
+      current().wrapCoalesceCounter.add(1, withNamespace(e.namespace));
     }),
   );
 
@@ -177,21 +217,21 @@ export function instrumentCacheManager(
       const attributes = withNamespace(e.namespace, {
         "cache.operation": "mget",
       });
-      mgetCounter.add(1, withNamespace(e.namespace));
+      current().mgetCounter.add(1, withNamespace(e.namespace));
       if (e.hitCount > 0) {
-        hitCounter.add(e.hitCount, attributes);
+        current().hitCounter.add(e.hitCount, attributes);
       }
       if (e.missCount > 0) {
-        missCounter.add(e.missCount, attributes);
+        current().missCounter.add(e.missCount, attributes);
       }
-      durationHistogram.record(e.durationMs, attributes);
+      current().durationHistogram.record(e.durationMs, attributes);
     }),
   );
 
   unsubscribers.push(
     cacheManager.on("mset", (e) => {
-      msetCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().msetCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "mset" }),
       );
@@ -200,8 +240,8 @@ export function instrumentCacheManager(
 
   unsubscribers.push(
     cacheManager.on("mdel", (e) => {
-      mdelCounter.add(1, withNamespace(e.namespace));
-      durationHistogram.record(
+      current().mdelCounter.add(1, withNamespace(e.namespace));
+      current().durationHistogram.record(
         e.durationMs,
         withNamespace(e.namespace, { "cache.operation": "mdel" }),
       );

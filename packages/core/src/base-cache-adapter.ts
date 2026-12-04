@@ -7,10 +7,52 @@ import type {
   TtlResult,
 } from "./types.js";
 
+/**
+ * Run fn over items with at most `limit` calls in flight, settling every one
+ * (like Promise.allSettled, results in input order).
+ */
+async function settleWithConcurrency<I, R>(
+  items: readonly I[],
+  limit: number,
+  fn: (item: I) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = { status: "fulfilled", value: await fn(items[index]) };
+      } catch (reason) {
+        results[index] = { status: "rejected", reason };
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  return results;
+}
+
+/** Reject with the first failure, after every operation has settled. */
+function throwFirstRejection(results: PromiseSettledResult<unknown>[]): void {
+  const failed = results.find(
+    (r): r is PromiseRejectedResult => r.status === "rejected",
+  );
+  if (failed) throw failed.reason;
+}
+
 export abstract class BaseCacheAdapter implements CacheAdapter {
   abstract readonly name: string;
   /** This layer's own TTL policy; read by CacheManager when backfilling. */
   readonly ttlPolicy: AdapterTtlPolicy;
+  /**
+   * Most per-key operations the default mget/mset/mdel run at once, so a
+   * large batch does not queue thousands of requests on one client.
+   * Subclasses may change it; adapters with native batch commands override
+   * those methods instead.
+   */
+  protected batchConcurrency = 32;
 
   constructor(ttlOptions: AdapterTtlOptions = {}) {
     BaseCacheAdapter.assertValidTtlOption(
@@ -94,11 +136,13 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
    */
   async mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>> {
     const result = new Map<string, CacheEntry<T>>();
-    const settled = await Promise.allSettled(
-      keys.map(async (key) => {
+    const settled = await settleWithConcurrency(
+      keys,
+      this.batchConcurrency,
+      async (key) => {
         const entry = await this.get<T>(key);
         if (entry !== null) result.set(key, entry);
-      }),
+      },
     );
     const failures = settled.filter(
       (s): s is PromiseRejectedResult => s.status === "rejected",
@@ -113,11 +157,19 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
   }
 
   async mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void> {
-    await Promise.all(entries.map((e) => this.set(e.key, e.value, e.ttlMs)));
+    throwFirstRejection(
+      await settleWithConcurrency(entries, this.batchConcurrency, (e) =>
+        this.set(e.key, e.value, e.ttlMs),
+      ),
+    );
   }
 
   async mdel(keys: readonly string[]): Promise<void> {
-    await Promise.all(keys.map((k) => this.delete(k)));
+    throwFirstRejection(
+      await settleWithConcurrency(keys, this.batchConcurrency, (k) =>
+        this.delete(k),
+      ),
+    );
   }
 
   async flushAll(): Promise<void> {

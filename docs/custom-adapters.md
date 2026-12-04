@@ -25,6 +25,8 @@ interface CacheEntry<T> {
 }
 ```
 
+The derived `mget`, `mset` and `mdel` call your `get`, `set` and `delete` once per key, running at most 32 at a time so a large batch does not queue thousands of requests on one client. Set the protected `batchConcurrency` property in your constructor to change that limit, or override the batch methods when your backend has native batch commands (as the Redis and SQLite adapters do).
+
 Implementing the bare `CacheAdapter` interface directly is supported, but then all twelve members are yours to write — and a layer with no `ttlPolicy` receives the source entry's remaining lifetime on backfill rather than getting its own policy applied.
 
 ## Implementing an Adapter

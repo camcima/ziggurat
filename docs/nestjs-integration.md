@@ -144,6 +144,8 @@ export class SearchService {
 ### Key Design Tips
 
 - Include enough context to be unique: `user:${id}` not just `${id}`.
+- Keys are shared by every `@Cached()` method in the app, and by direct `CacheManager` calls. `ZigguratModule` registers a single global manager, and the decorator adds nothing to the key you return. Two methods whose key functions return the same string read each other's entries, and a concurrent miss on one can return the value computed by the other. Prefix keys with what the method returns, e.g. `user:profile:${id}` and `user:admin:${id}`, never a bare `user:${id}` in both.
+- If the result depends on who is asking (tenant, locale, permissions), put that in the key too.
 - Use consistent separators (`:` is conventional for cache keys).
 - For complex arguments, consider hashing: `results:${hash(JSON.stringify(filters))}`.
 

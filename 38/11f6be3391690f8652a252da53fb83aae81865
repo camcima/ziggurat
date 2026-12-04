@@ -1,0 +1,39 @@
+packages/core/tests/integration/multi-layer.test.ts
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 4,397,404,416,423,435,442
+packages/nestjs/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 48
+packages/redis/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 49
+packages/sqlite/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 51
+packages/core/src/event-emitter.ts
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 5-8,10
+packages/otel/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 51
+packages/core/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 52
+packages/core/tests/unit/base-cache-adapter.test.ts
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 41
+packages/otel/tests/unit/instrumentation.test.ts
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 3,23
+packages/memcache/package.json
+  s_0ab7783ffb19cf::t_7ff7aa4c35e629 50
+docs/api-reference.md
+  s_0ab7783ffb19cf::t_8f853f38b08728 174,178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3811f6be3391690f8652a252da53fb83aae81865",
+  "prompts": {},
+  "sessions": {
+    "s_0ab7783ffb19cf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "815abf9b-ac1a-4860-950d-999d937213b5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

@@ -2,6 +2,21 @@
 
 ## [0.7.0](https://github.com/camcima/ziggurat/compare/v0.6.0...v0.7.0) (2026-12-04)
 
+### Behavior changes
+
+These changes alter what callers and custom adapters can observe:
+
+* **A write with `ttlMs <= 0` deletes the existing value.** Such a write was already not stored, but it left any previous value under the key readable, while still emitting a `set` event. Every adapter now removes the key, so `set(key, value, deadline - Date.now())` after the deadline no longer serves the value it was meant to replace (#118).
+* **`defaultTtlMs: 0` and `maxTtlMs: 0` throw at construction.** Either value made every write it applied to a silent no-op that still reported success. The error now says "finite, positive" instead of "finite, non-negative" (#115).
+* **Prototype-named and empty keys work in `MemoryAdapter`.** Keys such as `"toString"`, `"constructor"` and `"__proto__"` were resolved through `Object.prototype`, which produced phantom hits, let `__proto__` writes leak into other keys, and could disable `maxKeys`. The empty key now reports its TTL correctly (#113).
+* **`@Cached()` rejects unsupported targets.** Applying it to a static method or an accessor throws when the class is defined. A detached call (`const fn = service.method; fn()`) now gets the descriptive "has no CacheManager" error instead of a bare `TypeError` (#115).
+* **`ZigguratModule.forRoot()` builds the `CacheManager` lazily.** It now uses `useFactory`, so invalid options throw when the module is compiled rather than when `forRoot()` is called (#115).
+* **Shutdown releases what the cache started.** `CacheManager.close()` calls the new optional adapter `dispose()` on every layer, and `ZigguratModule` calls it on application shutdown, stopping `MemoryAdapter`'s `checkPeriodMs` timer. Clients passed to the Redis, Memcache and SQLite adapters are still yours to close (#119).
+* **Default batch methods run at most 32 operations at a time.** `BaseCacheAdapter`'s `mget`/`mset`/`mdel` (inherited by `MemcacheAdapter` and custom adapters) no longer start one request per key at once; set the protected `batchConcurrency` to change the limit. `mset`/`mdel` now attempt every entry before rejecting with the first error (#116).
+* **SQLite skips values JSON cannot represent.** A function or symbol value is now a no-op, as on `MemoryAdapter`, instead of failing the `NOT NULL` constraint and, in `mset`, rolling back the whole batch. `keys()` no longer lists corrupt rows (#115).
+* **OTel instruments survive late SDK registration.** `instrumentCacheManager()` called before the global `MeterProvider` is registered now records metrics once it is, instead of recording nothing (#116).
+* **Event listeners may return a value.** `Listener<T>` is now `(event: T) => unknown`, so listeners like `(e) => events.push(e)` compile (#117).
+
 ### Features
 
 * add adapter dispose(), CacheManager.close() and a NestJS shutdown hook ([#119](https://github.com/camcima/ziggurat/issues/119)) ([556c0df](https://github.com/camcima/ziggurat/commit/556c0dfdf4dff1fefde8495388e9b380f1e1b7aa)), closes [#60](https://github.com/camcima/ziggurat/issues/60)

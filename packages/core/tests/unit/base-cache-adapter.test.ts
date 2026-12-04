@@ -38,7 +38,7 @@ class InMemoryAdapter extends BaseCacheAdapter {
 class FailingAdapter extends BaseCacheAdapter {
   readonly name = "failing";
 
-  async get<T>(): Promise<CacheEntry<T> | null> {
+  async get<T>(_key: string): Promise<CacheEntry<T> | null> {
     throw new Error("get failed");
   }
 

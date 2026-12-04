@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
+  AggregationTemporality,
   MeterProvider,
   InMemoryMetricExporter,
   PeriodicExportingMetricReader,
@@ -19,7 +20,7 @@ describe("instrumentCacheManager", () => {
   let meterProvider: MeterProvider;
 
   beforeEach(() => {
-    exporter = new InMemoryMetricExporter();
+    exporter = new InMemoryMetricExporter(AggregationTemporality.CUMULATIVE);
     reader = new PeriodicExportingMetricReader({
       exporter,
       exportIntervalMillis: 100,

@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import { Inject, Injectable, Module } from "@nestjs/common";
 import { ZigguratModule } from "../../src/ziggurat.module.js";
@@ -60,6 +60,33 @@ describe("ZigguratModule", () => {
       const dynamicModule = ZigguratModule.forRoot({ layers: [adapter] });
       const serialized = JSON.stringify(dynamicModule);
       expect(serialized).not.toContain("secret");
+    });
+  });
+
+  describe("application shutdown", () => {
+    it("disposes the cache layers registered with forRoot", async () => {
+      const adapter = new MemoryAdapter();
+      const disposed = vi.spyOn(adapter, "dispose");
+      const module = await Test.createTestingModule({
+        imports: [ZigguratModule.forRoot({ layers: [adapter] })],
+      }).compile();
+      expect(disposed).not.toHaveBeenCalled();
+      await module.close();
+      expect(disposed).toHaveBeenCalledOnce();
+    });
+
+    it("disposes the cache layers registered with forRootAsync", async () => {
+      const adapter = new MemoryAdapter();
+      const disposed = vi.spyOn(adapter, "dispose");
+      const module = await Test.createTestingModule({
+        imports: [
+          ZigguratModule.forRootAsync({
+            useFactory: () => ({ layers: [adapter] }),
+          }),
+        ],
+      }).compile();
+      await module.close();
+      expect(disposed).toHaveBeenCalledOnce();
     });
   });
 

@@ -175,4 +175,9 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
   async flushAll(): Promise<void> {
     await this.clear();
   }
+
+  /** No-op by default; override to release resources the adapter started. */
+  async dispose(): Promise<void> {
+    // Nothing to release.
+  }
 }

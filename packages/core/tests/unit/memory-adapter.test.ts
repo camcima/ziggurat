@@ -339,6 +339,18 @@ describe("MemoryAdapter", () => {
       }
     });
 
+    it("dispose() stops the periodic check timer", async () => {
+      vi.useFakeTimers();
+      try {
+        const a = new MemoryAdapter({ checkPeriodMs: 1000 });
+        expect(vi.getTimerCount()).toBe(1);
+        await a.dispose();
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("close() stops the periodic check timer", () => {
       const a = new MemoryAdapter({ checkPeriodMs: 1000 });
       expect(() => a.close()).not.toThrow();

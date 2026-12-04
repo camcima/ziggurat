@@ -96,6 +96,12 @@ await l2.flushAll();
 
 > **Note**: Adapters returned by `getLayers()` do **not** apply the manager's namespace — they expose their raw API.
 
+##### `close(): Promise<void>`
+
+Releases what the cache layers started, by calling `dispose()` on every layer whose adapter implements it, such as `MemoryAdapter`'s `checkPeriodMs` timer. Call it when your process or test shuts down; `ZigguratModule` calls it for you on application shutdown.
+
+Every layer is attempted, even if one fails; any failures are then reported together as an `AggregateError`. Clients you passed to an adapter (an ioredis, memjs or better-sqlite3 instance) are **not** closed: you created them, so you close them.
+
 ##### `wrap<T>(key: string, factory: () => Promise<T>, ttlMs?: number): Promise<T>`
 
 The primary API. Checks the cache first. On a miss, calls the factory, caches the result across all layers, and returns it. Includes stampede protection via request coalescing.
@@ -239,7 +245,7 @@ type TtlResult =
 
 Abstract class that implements `CacheAdapter` with default implementations for all extended methods. New adapters should extend this class and only implement the 4 core methods: `get`, `set`, `delete`, `clear`.
 
-Extending it also supplies `ttlPolicy` from the TTL options you pass to `super()`, which is how `CacheManager` keeps backfilled entries inside your layer's policy. The default `mget` returns a **partial result** — a key whose `get` throws is omitted rather than rejecting the batch — unless **every** key's `get` throws, in which case it rejects with an `AggregateError` so an outage is reported as a layer failure rather than read as a batch of misses. `mset`/`mdel` reject on any failure so a failed write is reported as a layer failure.
+Extending it also supplies `ttlPolicy` from the TTL options you pass to `super()`, which is how `CacheManager` keeps backfilled entries inside your layer's policy. The default `mget` returns a **partial result** — a key whose `get` throws is omitted rather than rejecting the batch — unless **every** key's `get` throws, in which case it rejects with an `AggregateError` so an outage is reported as a layer failure rather than read as a batch of misses. `mset`/`mdel` reject on any failure so a failed write is reported as a layer failure. `dispose()` is a no-op; override it if your adapter starts timers or owns connections.
 
 ```ts
 import { BaseCacheAdapter } from "@ziggurat-cache/core";
@@ -293,7 +299,8 @@ Implements the full `CacheAdapter` interface including `has`, `getTtl`, `keys`, 
 
 - Expired entries (past their TTL) are lazily cleaned up on `get`.
 - Overrides `has`, `getTtl`, `keys`, and `flushAll` using native `node-cache` methods for better performance.
-- `close()` — Stops the periodic eviction timer; call on shutdown when `checkPeriodMs` is set.
+- `dispose()` — Stops the periodic eviction timer. `CacheManager.close()` calls it, so you rarely need to call it directly.
+- `close()` — Same as `dispose()`, but synchronous.
 
 ---
 
@@ -330,6 +337,7 @@ interface CacheAdapter {
   mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void>;
   mdel(keys: readonly string[]): Promise<void>;
   flushAll(): Promise<void>;
+  dispose?(): Promise<void>; // optional; called by CacheManager.close()
 }
 ```
 

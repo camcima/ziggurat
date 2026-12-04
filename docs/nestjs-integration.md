@@ -75,6 +75,10 @@ Both `forRoot` and `forRootAsync` register the module **globally**. The `CacheMa
 
 Register it **once**, in the root module. Each `forRoot()` call creates its own `CacheManager`, and Nest does not deduplicate them, so a second registration in a feature module gives that module a different manager from the rest of the app. The two managers share the backend but not stampede protection, so concurrent misses for one key can run the factory once per manager. Multiple independently configured caches are not supported yet.
 
+### Shutdown
+
+When the application closes (`app.close()`, or a signal after `app.enableShutdownHooks()`), `ZigguratModule` calls `CacheManager.close()`, which stops what the layers started, such as `MemoryAdapter`'s `checkPeriodMs` timer. Clients you passed to adapters, like an ioredis instance, are not closed by the module; close them in your own shutdown hook.
+
 ## The `@Cached()` Decorator
 
 The `@Cached()` decorator wraps a service method with `CacheManager.wrap()`. It:

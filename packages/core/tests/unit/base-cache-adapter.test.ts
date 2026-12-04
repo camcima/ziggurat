@@ -376,3 +376,9 @@ describe("BaseCacheAdapter batch concurrency", () => {
     expect((await a.mget(keys)).size).toBe(19);
   });
 });
+
+describe("BaseCacheAdapter dispose", () => {
+  it("is a no-op by default", async () => {
+    await expect(new InMemoryAdapter().dispose()).resolves.toBeUndefined();
+  });
+});

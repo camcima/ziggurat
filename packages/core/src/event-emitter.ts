@@ -2,8 +2,12 @@
  * An event listener. Listeners are fire-and-forget: emit() never awaits them,
  * and neither a throw nor a rejected promise from one reaches the emitter or
  * the cache operation that emitted the event.
+ *
+ * The return type is `unknown`, not `void | Promise<void>`: TypeScript lets a
+ * value-returning function stand in for `() => void` but not for that union,
+ * which rejected listeners like `(e) => events.push(e)`.
  */
-export type Listener<T> = (event: T) => void | Promise<void>;
+export type Listener<T> = (event: T) => unknown;
 
 /**
  * One registration. Wrapping the function gives each on() call its own

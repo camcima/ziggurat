@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { CacheManager } from "../../src/cache-manager.js";
 import { MemoryAdapter } from "../../src/memory-adapter.js";
+import type { CacheAdapter } from "../../src/types.js";
 
 describe("Multi-Layer Cache", () => {
   let l1: MemoryAdapter;
@@ -393,13 +394,14 @@ describe("Multi-Layer Cache", () => {
 
   describe("adapter failure handling", () => {
     it("should skip a failing layer on get and continue to next", async () => {
+      // Only the four core methods; CacheManager never calls the rest here.
       const failingAdapter = {
         name: "failing",
         get: vi.fn().mockRejectedValue(new Error("get failed")),
         set: vi.fn().mockResolvedValue(undefined),
         delete: vi.fn().mockResolvedValue(undefined),
         clear: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as CacheAdapter;
 
       const failManager = new CacheManager({
         layers: [failingAdapter, l2],
@@ -411,13 +413,14 @@ describe("Multi-Layer Cache", () => {
     });
 
     it("should continue set even if one layer fails", async () => {
+      // Only the four core methods; CacheManager never calls the rest here.
       const failingAdapter = {
         name: "failing",
         get: vi.fn().mockResolvedValue(null),
         set: vi.fn().mockRejectedValue(new Error("set failed")),
         delete: vi.fn().mockResolvedValue(undefined),
         clear: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as CacheAdapter;
 
       const failManager = new CacheManager({
         layers: [failingAdapter, l2],
@@ -429,13 +432,14 @@ describe("Multi-Layer Cache", () => {
     });
 
     it("should continue delete even if one layer fails", async () => {
+      // Only the four core methods; CacheManager never calls the rest here.
       const failingAdapter = {
         name: "failing",
         get: vi.fn().mockResolvedValue(null),
         set: vi.fn().mockResolvedValue(undefined),
         delete: vi.fn().mockRejectedValue(new Error("delete failed")),
         clear: vi.fn().mockResolvedValue(undefined),
-      };
+      } as unknown as CacheAdapter;
 
       const failManager = new CacheManager({
         layers: [failingAdapter, l2],

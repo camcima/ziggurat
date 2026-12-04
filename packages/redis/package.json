@@ -46,7 +46,7 @@
     "test:coverage": "vitest run --coverage",
     "test:functional": "vitest run --config vitest.functional.config.ts",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p tsconfig.build.json"
+    "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json --rootDir ../.."
   },
   "dependencies": {
     "@ziggurat-cache/core": "workspace:*"

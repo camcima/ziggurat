@@ -48,7 +48,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@ziggurat-cache/core": "workspace:*"
+    "@ziggurat-cache/core": "workspace:^"
   },
   "peerDependencies": {
     "@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.0.0",

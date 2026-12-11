@@ -51,7 +51,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json --rootDir ../.."
   },
   "dependencies": {
-    "@ziggurat-cache/core": "workspace:*"
+    "@ziggurat-cache/core": "workspace:^"
   },
   "peerDependencies": {
     "better-sqlite3": "^11.0.0 || ^12.0.0 || ^13.0.2"

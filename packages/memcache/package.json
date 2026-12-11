@@ -50,7 +50,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json --rootDir ../.."
   },
   "dependencies": {
-    "@ziggurat-cache/core": "workspace:*"
+    "@ziggurat-cache/core": "workspace:^"
   },
   "peerDependencies": {
     "memjs": "^1.3.0"

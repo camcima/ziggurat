@@ -1,37 +1,49 @@
 packages:
   - "packages/*"
 
-# Moved here from package.json's "pnpm.overrides": pnpm 11 no longer reads the
-# package.json "pnpm" field, so overrides must live in pnpm-workspace.yaml.
+# Standard supply-chain settings shared by the camcima libraries; the drift
+# check compares the three settings below.
+
+# Refuse package versions published less than 7 days ago (minutes), so a hijacked release has time to be caught.
+minimumReleaseAge: 10080
+
+# Refuse transitive dependencies that resolve to git or tarball URLs instead of the registry.
+blockExoticSubdeps: true
+
+# Fail installs when a package's trust evidence (provenance/publisher) is weaker than in an earlier release.
+trustPolicy: no-downgrade
+
+# Accepted exceptions to no-downgrade, added 2026-07-07 (commit a699a4f) when
+# pnpm 11 and trustPolicy were adopted. Both are dev/build-time tooling that is
+# not shipped in the published packages; each dropped the npm provenance that
+# earlier versions carried (an upstream publish-flow change, reviewed and
+# accepted). Any other package that downgrades trust is still blocked.
+trustPolicyExclude:
+  - chokidar # dev-only: vitest/tsup watchers
+  - ast-v8-to-istanbul # dev-only: @vitest/coverage-v8
+
+# Lifecycle scripts are denied by default. Every entry is true/false with a reason.
+# pnpm 11 fails the install (ERR_PNPM_IGNORED_BUILDS) when a package with a
+# build script is neither allowed nor refused here.
+allowBuilds:
+  # Hooks must install: `prepare` runs `lefthook install`.
+  lefthook: true
+  # Native module; must compile for the sqlite adapter's unit and functional tests.
+  better-sqlite3: true
+  # postinstall fetches the platform binary; required by vite, tsup and vitest.
+  esbuild: true
+  # Only an OpenCollective funding-message postinstall; not needed to build or test.
+  "@nestjs/core": false
+
+# Overrides are scoped (`parent>child` or `pkg@major`), commented with the
+# advisory or reason, and dated.
 overrides:
+  # Transitive, dev-only, via commitlint's cosmiconfig. Added 2026-06-23
+  # (commit c59acb3, GHSA-h67p-54hq-rp68) and raised to ^4.3.2 on 2026-09-27
+  # (#75, GHSA-2883-xcg3-v3hh) so it cannot resolve back.
   "js-yaml@4": "^4.3.2"
-  # Keeps release-it's conventional-changelog stack on a git-client that
-  # exports isPrereleaseVersion (#55). Scoped to 3.x so it does not drag
+  # Added 2026-08-19 (#55): keeps release-it's conventional-changelog stack on
+  # a git-client that exports isPrereleaseVersion; release-it aborted without
+  # it. Scoped to 3.x (2026-12-03, #107) so it does not drag
   # conventional-recommended-bump's 2.x dependency onto an API it never used.
   "@conventional-changelog/git-client@3": ">=3.1.2"
-
-# Supply-chain hardening (requires pnpm >= 10.26; see pnpm.io/settings).
-# Wait 7 days (10080 minutes) before installing newly published versions,
-# so a compromised release has time to be caught and yanked.
-minimumReleaseAge: 10080
-# Refuse transitive dependencies resolved from non-registry (git/http/tarball) sources.
-blockExoticSubdeps: true
-# Prevent a malicious update from downgrading these security settings.
-trustPolicy: no-downgrade
-# Accepted exceptions to no-downgrade. All three are dev/build-time tooling that
-# is NOT shipped in the published packages; each dropped the npm provenance that
-# earlier versions carried (upstream publish-flow change, reviewed and accepted).
-# Any *other* package that downgrades trust is still blocked.
-trustPolicyExclude:
-  - release-it-pnpm
-  - chokidar
-  - ast-v8-to-istanbul
-
-# pnpm 11 blocks dependency build (lifecycle) scripts unless explicitly allowed
-# here (allowBuilds replaces v10's onlyBuiltDependencies). Each entry is a
-# reviewed decision on whether that package may run install scripts.
-allowBuilds:
-  "@nestjs/core": false # only an OpenCollective funding-message postinstall; not needed to build or test
-  better-sqlite3: true # native module; must compile for the sqlite backend + its functional tests
-  esbuild: true # installs its platform binary; required by vite / tsup / vitest
-  lefthook: false # local git-hooks tool, never invoked during install or CI

@@ -51,7 +51,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@ziggurat-cache/core": "workspace:*"
+    "@ziggurat-cache/core": "workspace:^"
   },
   "peerDependencies": {
     "@opentelemetry/api": "^1.0.0"

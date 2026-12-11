@@ -41,11 +41,11 @@ A callback that throws is valid for the declared `() => Promise<T>` signature: T
 ```ts
 const cache = new CacheManager({ layers: [new MemoryAdapter()] });
 await cache
-  .wrap("k", () => {
-    throw new Error("first failure");
+  .wrap('k', () => {
+    throw new Error('first failure');
   })
   .catch(() => {});
-await cache.wrap("k", async () => "recovered");
+await cache.wrap('k', async () => 'recovered');
 // Rejects with "first failure"; the second factory is never called.
 ```
 

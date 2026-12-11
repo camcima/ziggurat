@@ -1,7 +1,7 @@
-import { vi } from "vitest";
-import { runAdapterContractTests } from "../../../core/tests/contract/adapter-contract.test.js";
-import { MemcacheAdapter } from "../../src/memcache-adapter.js";
-import type { Client } from "memjs";
+import { vi } from 'vitest';
+import { runAdapterContractTests } from '../../../core/tests/contract/adapter-contract.test.js';
+import { MemcacheAdapter } from '../../src/memcache-adapter.js';
+import type { Client } from 'memjs';
 
 /**
  * In-memory mock of a memjs Client for contract testing.
@@ -19,15 +19,12 @@ function createMockMemjsClient(): Client {
       }
       return { value: entry.value, flags: null };
     }),
-    set: vi.fn(
-      async (key: string, value: string, options?: { expires?: number }) => {
-        const expiresSec = options?.expires ?? 0;
-        const expiresAt =
-          expiresSec > 0 ? Date.now() + expiresSec * 1000 : null;
-        store.set(key, { value: Buffer.from(value), expiresAt });
-        return true;
-      },
-    ),
+    set: vi.fn(async (key: string, value: string, options?: { expires?: number }) => {
+      const expiresSec = options?.expires ?? 0;
+      const expiresAt = expiresSec > 0 ? Date.now() + expiresSec * 1000 : null;
+      store.set(key, { value: Buffer.from(value), expiresAt });
+      return true;
+    }),
     delete: vi.fn(async (key: string) => {
       store.delete(key);
       return true;
@@ -41,7 +38,7 @@ function createMockMemjsClient(): Client {
 
 // Skip keys test — Memcached protocol does not support key enumeration
 runAdapterContractTests(
-  "MemcacheAdapter",
+  'MemcacheAdapter',
   () => new MemcacheAdapter({ client: createMockMemjsClient() }),
   { supportsKeys: false },
 );

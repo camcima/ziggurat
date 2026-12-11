@@ -2,6 +2,18 @@
   "name": "@ziggurat-cache/sqlite",
   "version": "0.7.0",
   "description": "SQLite adapter for @ziggurat-cache/core multi-layer cache",
+  "keywords": [
+    "cache",
+    "cache-adapter",
+    "embedded-cache",
+    "layered-cache",
+    "persistent-cache",
+    "sqlite"
+  ],
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/sqlite#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
+  },
   "license": "MIT",
   "author": "Carlos Cima",
   "repository": {
@@ -9,17 +21,11 @@
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/sqlite"
   },
-  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/sqlite#readme",
-  "bugs": {
-    "url": "https://github.com/camcima/ziggurat/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,18 +42,9 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": [
-    "cache",
-    "sqlite",
-    "embedded-cache",
-    "persistent-cache",
-    "layered-cache",
-    "cache-adapter"
-  ],
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
@@ -59,14 +56,17 @@
   "dependencies": {
     "@ziggurat-cache/core": "workspace:^"
   },
-  "peerDependencies": {
-    "better-sqlite3": "^11.0.0 || ^12.0.0 || ^13.0.2"
-  },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "better-sqlite3": "^13.2.0",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "better-sqlite3": "^11.0.0 || ^12.0.0 || ^13.0.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

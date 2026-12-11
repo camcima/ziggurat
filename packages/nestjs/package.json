@@ -2,6 +2,16 @@
   "name": "@ziggurat-cache/nestjs",
   "version": "0.7.0",
   "description": "NestJS module for @ziggurat-cache/core multi-layer cache",
+  "keywords": [
+    "cache",
+    "cache-module",
+    "layered-cache",
+    "nestjs"
+  ],
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/nestjs#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
+  },
   "license": "MIT",
   "author": "Carlos Cima",
   "repository": {
@@ -9,17 +19,11 @@
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/nestjs"
   },
-  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/nestjs#readme",
-  "bugs": {
-    "url": "https://github.com/camcima/ziggurat/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,16 +40,9 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": [
-    "cache",
-    "nestjs",
-    "layered-cache",
-    "cache-module"
-  ],
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
@@ -56,11 +53,6 @@
   "dependencies": {
     "@ziggurat-cache/core": "workspace:^"
   },
-  "peerDependencies": {
-    "@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.0.0",
-    "@nestjs/core": "^10.0.0 || ^11.0.0 || ^12.0.0",
-    "reflect-metadata": "^0.1.12 || ^0.2.0"
-  },
   "devDependencies": {
     "@nestjs/common": "^12.0.3",
     "@nestjs/core": "^12.0.3",
@@ -70,5 +62,13 @@
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^10.0.0 || ^11.0.0 || ^12.0.0",
+    "@nestjs/core": "^10.0.0 || ^11.0.0 || ^12.0.0",
+    "reflect-metadata": "^0.1.12 || ^0.2.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

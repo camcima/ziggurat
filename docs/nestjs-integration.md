@@ -17,9 +17,9 @@ Peer dependencies: `@nestjs/common` >= 10.x, `@nestjs/core` >= 10.x, `reflect-me
 Use when your cache configuration is known at import time:
 
 ```ts
-import { Module } from "@nestjs/common";
-import { ZigguratModule } from "@ziggurat-cache/nestjs";
-import { MemoryAdapter } from "@ziggurat-cache/core";
+import { Module } from '@nestjs/common';
+import { ZigguratModule } from '@ziggurat-cache/nestjs';
+import { MemoryAdapter } from '@ziggurat-cache/core';
 
 @Module({
   imports: [
@@ -36,12 +36,12 @@ export class AppModule {}
 Use when your configuration depends on other providers (e.g., `ConfigService`, environment variables):
 
 ```ts
-import { Module } from "@nestjs/common";
-import { ConfigModule, ConfigService } from "@nestjs/config";
-import { ZigguratModule } from "@ziggurat-cache/nestjs";
-import { MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { Module } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ZigguratModule } from '@ziggurat-cache/nestjs';
+import { MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 @Module({
   imports: [
@@ -52,15 +52,15 @@ import Redis from "ioredis";
       useFactory: (config: ConfigService) => ({
         layers: [
           new MemoryAdapter({
-            defaultTtlMs: config.get<number>("CACHE_DEFAULT_TTL", 300_000),
+            defaultTtlMs: config.get<number>('CACHE_DEFAULT_TTL', 300_000),
           }),
           new RedisAdapter({
-            client: new Redis(config.get<string>("REDIS_URL")),
-            prefix: "myapp:",
+            client: new Redis(config.get<string>('REDIS_URL')),
+            prefix: 'myapp:',
           }),
         ],
         stampede: {
-          coalesce: config.get<boolean>("CACHE_COALESCE", true),
+          coalesce: config.get<boolean>('CACHE_COALESCE', true),
         },
       }),
     }),
@@ -91,8 +91,8 @@ The `@Cached()` decorator wraps a service method with `CacheManager.wrap()`. It:
 ### Basic Usage
 
 ```ts
-import { Injectable } from "@nestjs/common";
-import { Cached } from "@ziggurat-cache/nestjs";
+import { Injectable } from '@nestjs/common';
+import { Cached } from '@ziggurat-cache/nestjs';
 
 @Injectable()
 export class UserService {
@@ -158,9 +158,9 @@ export class SearchService {
 If you need direct access to the `CacheManager` instead of using the decorator, inject it with the `CACHE_MANAGER` token:
 
 ```ts
-import { Injectable, Inject } from "@nestjs/common";
-import { CACHE_MANAGER } from "@ziggurat-cache/nestjs";
-import type { CacheManager } from "@ziggurat-cache/core";
+import { Injectable, Inject } from '@nestjs/common';
+import { CACHE_MANAGER } from '@ziggurat-cache/nestjs';
+import type { CacheManager } from '@ziggurat-cache/core';
 
 @Injectable()
 export class AnalyticsService {
@@ -213,9 +213,9 @@ export class UserService {
 In tests, you can provide a mock or real `CacheManager` using NestJS testing utilities:
 
 ```ts
-import { Test } from "@nestjs/testing";
-import { CACHE_MANAGER } from "@ziggurat-cache/nestjs";
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
+import { Test } from '@nestjs/testing';
+import { CACHE_MANAGER } from '@ziggurat-cache/nestjs';
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
 
 const module = await Test.createTestingModule({
   providers: [

@@ -1,6 +1,6 @@
-import type { AdapterTtlOptions, CacheEntry } from "@ziggurat-cache/core";
-import { BaseCacheAdapter, decodeCacheEntry } from "@ziggurat-cache/core";
-import type { Client } from "memjs";
+import type { AdapterTtlOptions, CacheEntry } from '@ziggurat-cache/core';
+import { BaseCacheAdapter, decodeCacheEntry } from '@ziggurat-cache/core';
+import type { Client } from 'memjs';
 
 export interface MemcacheAdapterOptions extends AdapterTtlOptions {
   client: Client;
@@ -25,7 +25,7 @@ function utf8ByteLength(s: string): number {
 }
 
 export class MemcacheAdapter extends BaseCacheAdapter {
-  readonly name = "memcache";
+  readonly name = 'memcache';
   private readonly client: Client;
   private readonly prefix: string;
   private readonly clientDefaultTtlMs: number | undefined;
@@ -33,7 +33,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
   constructor(options: MemcacheAdapterOptions) {
     super(options);
     this.client = options.client;
-    this.prefix = options.prefix ?? "";
+    this.prefix = options.prefix ?? '';
     // memjs substitutes its client-level `expires` default whenever a call
     // passes a falsy one (`expires || this.options.expires`), so `expires: 0`
     // cannot mean "never expire" on such a client. Entries written without a
@@ -41,9 +41,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     // getTtl() and backfill agree with what memcached will do.
     const clientExpiresSec = options.client.options?.expires;
     this.clientDefaultTtlMs =
-      clientExpiresSec !== undefined && clientExpiresSec > 0
-        ? clientExpiresSec * 1000
-        : undefined;
+      clientExpiresSec !== undefined && clientExpiresSec > 0 ? clientExpiresSec * 1000 : undefined;
     if (utf8ByteLength(this.prefix) >= MEMCACHE_MAX_KEY_BYTES) {
       throw new Error(
         `MemcacheAdapter prefix must be shorter than ${String(MEMCACHE_MAX_KEY_BYTES)} bytes (memcached's key limit).`,
@@ -62,7 +60,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     if (bytes > MEMCACHE_MAX_KEY_BYTES) {
       throw new RangeError(
         `Memcache key is ${String(bytes)} bytes (prefix included); memcached allows at most ${String(MEMCACHE_MAX_KEY_BYTES)}. ` +
-          "Hash long or caller-controlled key fragments before caching.",
+          'Hash long or caller-controlled key fragments before caching.',
       );
     }
     return prefixed;
@@ -89,7 +87,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     return entry;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     // undefined is never stored — JSON cannot round-trip it, and storing the
     // envelope without a value would read back as a hit carrying undefined.
@@ -100,8 +98,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
       await this.delete(key);
       return;
     }
-    const expiresAt =
-      effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
+    const expiresAt = effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     const serialized = JSON.stringify({ value, expiresAt });
     const prefixed = this.prefixedKey(key);
 

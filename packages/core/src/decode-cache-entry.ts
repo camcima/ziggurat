@@ -1,5 +1,5 @@
-import { parseCachedJson } from "./parse-cached-json.js";
-import type { CacheEntry } from "./types.js";
+import { parseCachedJson } from './parse-cached-json.js';
+import type { CacheEntry } from './types.js';
 
 /**
  * Parses a JSON-serialized `{ value, expiresAt }` envelope, as stored by the
@@ -19,19 +19,16 @@ export function decodeCacheEntry<T>(raw: string): CacheEntry<T> | null {
     return null;
   }
   if (
-    typeof parsed !== "object" ||
+    typeof parsed !== 'object' ||
     parsed === null ||
     Array.isArray(parsed) ||
-    !Object.hasOwn(parsed, "value") ||
-    !Object.hasOwn(parsed, "expiresAt")
+    !Object.hasOwn(parsed, 'value') ||
+    !Object.hasOwn(parsed, 'expiresAt')
   ) {
     return null;
   }
   const { value, expiresAt } = parsed as { value: T; expiresAt: unknown };
-  if (
-    expiresAt !== null &&
-    (typeof expiresAt !== "number" || !Number.isFinite(expiresAt))
-  ) {
+  if (expiresAt !== null && (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt))) {
     return null;
   }
   return { value, expiresAt };

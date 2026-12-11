@@ -12,38 +12,49 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore(deps)"
+      prefix: 'chore(deps)'
     # Every ignore entry needs a comment with the reason AND the exit condition.
     ignore:
       # Majors only: @types/node majors track Node.js majors, so moving to a
       # new one is a deliberate decision rather than a weekly bump. Minor and
       # patch updates within the current major still flow through. Lift this
       # entry when the repo's minimum supported Node major moves.
-      - dependency-name: "@types/node"
+      - dependency-name: '@types/node'
         update-types:
           - version-update:semver-major
-      # tsup 8.5.1 inlines rollup-plugin-dts 6.1.1 (built against TypeScript
-      # 5.7) into its own bundle. On TypeScript 7 the dts build dies with
-      # "Cannot read properties of undefined (reading
-      # 'useCaseSensitiveFileNames')", and because the copy is bundled rather
-      # than resolved, a pnpm override cannot replace it. typescript-eslint
-      # also supports only TypeScript < 6.1. Hold TypeScript on 6.x; minor and
-      # patch updates still flow. Lift this entry once tsup ships a
-      # rollup-plugin-dts that handles TypeScript 7 and typescript-eslint
-      # supports it.
+      # tsup 9.0.0 inlines rollup-plugin-dts 6.5.1 into its own bundle, and
+      # that copy needs the TypeScript compiler API, which TypeScript 7 does
+      # not ship: on TypeScript 7 the dts build stops with "rollup-plugin-dts
+      # requires the TypeScript compiler API" unless the
+      # @typescript/typescript6 compatibility package is installed as well.
+      # Because the copy is bundled rather than resolved, a pnpm override
+      # cannot replace it. Adopting the TypeScript 7 compiler is also a
+      # per-repo decision for the maintainer. Hold TypeScript on 6.x; minor
+      # and patch updates still flow. Lift this entry once the dts build works
+      # on TypeScript 7 and the maintainer decides to move this repo to it.
       - dependency-name: typescript
         update-types:
           - version-update:semver-major
       # Held by the maintainer (2026-10): NestJS updates are taken by hand,
       # because the nestjs package's peer range spans 10 to 12. Remove this
       # entry to resume updates.
-      - dependency-name: "@nestjs/*"
+      - dependency-name: '@nestjs/*'
     # Dependabot places a dependency in the FIRST group whose patterns match,
     # so order matters: catch-alls stay last. Anything matching no group still
     # gets its own PR, which is what keeps majors reviewable.
     groups:
       # Add repo-specific groups above these (for example a `nestjs` group for
       # packages that must move as a unit).
+      # The Oxc tools move together: oxlint has a peer range on oxlint-tsgolint,
+      # and oxfmt is pre-1.0, so a minor can reformat code. All update types,
+      # in one PR; if it reformats, commit `pnpm format` on that PR and copy
+      # the new versions to camcima/lib-standards so every repo stays on the
+      # same pins.
+      oxc:
+        patterns:
+          - oxlint
+          - oxlint-tsgolint
+          - oxfmt
       dev-dependencies:
         dependency-type: development
         update-types:
@@ -65,7 +76,7 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "ci(deps)"
+      prefix: 'ci(deps)'
     groups:
       # init and analyze must always run the same version of the action; a
       # mismatch fails the job ("Loaded a configuration file for version X,
@@ -75,13 +86,13 @@ updates:
       # SHAs match, regardless of how far the version moved.
       codeql:
         patterns:
-          - "github/codeql-action*"
+          - 'github/codeql-action*'
       # Remaining actions are SHA-pinned and exercised by CI on every PR, so
       # minor and patch bumps batch safely. Majors fall through to their own
       # PR: an action major can change inputs or runtime.
       actions:
         patterns:
-          - "*"
+          - '*'
         update-types:
           - minor
           - patch

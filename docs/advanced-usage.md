@@ -7,17 +7,17 @@
 The most common production pattern. Memory serves hot data with sub-millisecond latency; Redis provides shared persistence across instances. Each layer manages its own TTL:
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 const userCache = new CacheManager({
-  namespace: "users",
+  namespace: 'users',
   layers: [
     new MemoryAdapter({ defaultTtlMs: 30_000 }), // L1: 30s
     new RedisAdapter({
       client: new Redis(process.env.REDIS_URL),
-      prefix: "myapp:",
+      prefix: 'myapp:',
       defaultTtlMs: 300_000, // L2: 5min
     }),
   ],
@@ -36,17 +36,17 @@ For high-availability setups, you can add a third layer as a final fallback:
 
 ```ts
 const cache = new CacheManager({
-  namespace: "products",
+  namespace: 'products',
   layers: [
     new MemoryAdapter({ defaultTtlMs: 15_000 }), // L1: 15s
     new RedisAdapter({
       client: primaryRedis,
-      prefix: "app:",
+      prefix: 'app:',
       defaultTtlMs: 300_000,
     }), // L2: 5min
     new RedisAdapter({
       client: fallbackRedis,
-      prefix: "app:",
+      prefix: 'app:',
       defaultTtlMs: 3600_000,
     }), // L3: 1hr
   ],
@@ -86,7 +86,7 @@ const cache = new CacheManager({
 });
 
 // After this line, `memory` is guaranteed to have the value
-const entry = await cache.get("key");
+const entry = await cache.get('key');
 ```
 
 **Best for** scenarios where layer consistency is critical:
@@ -101,10 +101,10 @@ const configCache = new CacheManager({
   syncBackfill: true, // ensure config is in memory before the hot loop
 });
 
-const config = await configCache.get("batch-config");
+const config = await configCache.get('batch-config');
 // Memory is guaranteed warm — the next 10,000 get() calls hit L1
 for (const item of items) {
-  const cfg = await configCache.get("batch-config"); // always L1
+  const cfg = await configCache.get('batch-config'); // always L1
   process(item, cfg);
 }
 ```
@@ -128,9 +128,7 @@ With coalescing enabled (the default), concurrent callers share a single factory
 ```ts
 // 100 concurrent requests, 1 database query
 const results = await Promise.all(
-  userIds.map((id) =>
-    cache.wrap(`user:${id}`, () => db.users.findById(id), 300_000),
-  ),
+  userIds.map((id) => cache.wrap(`user:${id}`, () => db.users.findById(id), 300_000)),
 );
 ```
 
@@ -154,8 +152,8 @@ When a factory throws with coalescing enabled, the error propagates to all coale
 ```ts
 const results = await Promise.allSettled(
   Array.from({ length: 10 }, () =>
-    cache.wrap("key", async () => {
-      throw new Error("DB is down");
+    cache.wrap('key', async () => {
+      throw new Error('DB is down');
     }),
   ),
 );
@@ -178,8 +176,8 @@ const cache = new CacheManager({
 // Track hit rate
 let hits = 0;
 let misses = 0;
-cache.on("hit", () => hits++);
-cache.on("miss", () => misses++);
+cache.on('hit', () => hits++);
+cache.on('miss', () => misses++);
 
 setInterval(() => {
   const total = hits + misses;
@@ -200,9 +198,9 @@ npm install @ziggurat-cache/otel @opentelemetry/api
 ```
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import { instrumentCacheManager } from "@ziggurat-cache/otel";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import { instrumentCacheManager } from '@ziggurat-cache/otel';
 
 const cache = new CacheManager({
   layers: [
@@ -212,10 +210,10 @@ const cache = new CacheManager({
 });
 
 // Start recording — metrics flow to your configured OTel backend
-const cleanup = instrumentCacheManager(cache, { meterName: "my-app" });
+const cleanup = instrumentCacheManager(cache, { meterName: 'my-app' });
 
 // Use cache normally
-await cache.wrap("user:42", () => db.users.findById(42));
+await cache.wrap('user:42', () => db.users.findById(42));
 
 // On application shutdown
 cleanup();
@@ -229,32 +227,30 @@ If you don't use OpenTelemetry, subscribe to events directly and push to any met
 
 ```ts
 // Prometheus via prom-client
-import { Counter } from "prom-client";
+import { Counter } from 'prom-client';
 
 const cacheHits = new Counter({
-  name: "cache_hits_total",
-  help: "Cache hits",
-  labelNames: ["layer"],
+  name: 'cache_hits_total',
+  help: 'Cache hits',
+  labelNames: ['layer'],
 });
 const cacheMisses = new Counter({
-  name: "cache_misses_total",
-  help: "Cache misses",
+  name: 'cache_misses_total',
+  help: 'Cache misses',
 });
 
-cache.on("hit", (e) => cacheHits.inc({ layer: e.layerName }));
-cache.on("miss", () => cacheMisses.inc());
+cache.on('hit', (e) => cacheHits.inc({ layer: e.layerName }));
+cache.on('miss', () => cacheMisses.inc());
 ```
 
 ```ts
 // StatsD
-import StatsD from "hot-shots";
+import StatsD from 'hot-shots';
 const client = new StatsD();
 
-cache.on("hit", (e) => client.increment("cache.hit", { layer: e.layerName }));
-cache.on("miss", () => client.increment("cache.miss"));
-cache.on("wrap:miss", (e) =>
-  client.histogram("cache.factory_duration", e.factoryDurationMs),
-);
+cache.on('hit', (e) => client.increment('cache.hit', { layer: e.layerName }));
+cache.on('miss', () => client.increment('cache.miss'));
+cache.on('wrap:miss', (e) => client.histogram('cache.factory_duration', e.factoryDurationMs));
 ```
 
 ## Cache Key Design
@@ -272,13 +268,9 @@ Use colons to create a hierarchy. This makes keys readable and allows pattern-ba
 When your data schema changes, version your cache keys to avoid deserializing stale data:
 
 ```ts
-const CACHE_VERSION = "v2";
+const CACHE_VERSION = 'v2';
 
-await cache.wrap(
-  `${CACHE_VERSION}:user:${id}`,
-  () => db.users.findById(id),
-  300_000,
-);
+await cache.wrap(`${CACHE_VERSION}:user:${id}`, () => db.users.findById(id), 300_000);
 ```
 
 ### Dynamic TTL
@@ -319,7 +311,7 @@ async function getUserProfile(id: string) {
     return await cache.wrap(`user:${id}`, () => db.users.findById(id), 300_000);
   } catch (error) {
     // Factory itself failed (not a cache issue)
-    logger.error("Failed to fetch user profile", { id, error });
+    logger.error('Failed to fetch user profile', { id, error });
     throw error;
   }
 }
@@ -347,7 +339,7 @@ Set `wrapWrites: "background"` to resolve as soon as the factory does and let th
 ```ts
 const cache = new CacheManager({
   layers: [memory, redis],
-  wrapWrites: "background", // default is "await"
+  wrapWrites: 'background', // default is "await"
 });
 ```
 

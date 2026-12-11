@@ -13,11 +13,11 @@ npm install @ziggurat-cache/memcache memjs
 ## Basic Setup
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { MemcacheAdapter } from "@ziggurat-cache/memcache";
-import memjs from "memjs";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { MemcacheAdapter } from '@ziggurat-cache/memcache';
+import memjs from 'memjs';
 
-const client = memjs.Client.create("localhost:11211");
+const client = memjs.Client.create('localhost:11211');
 
 const cache = new CacheManager({
   layers: [
@@ -43,7 +43,7 @@ const cache = new CacheManager({
 `CacheManager` skips a layer whose operation fails but waits on one that hangs, so the client's own timeouts are what bound a stalled memcached. memjs sets them by default — `timeout` of 0.5 s per operation, `conntimeout` of twice that, and 2 `retries` — and you can tune them (in **seconds**) when creating the client:
 
 ```ts
-const client = memjs.Client.create("localhost:11211", {
+const client = memjs.Client.create('localhost:11211', {
   timeout: 0.25,
   conntimeout: 0.5,
   retries: 1,

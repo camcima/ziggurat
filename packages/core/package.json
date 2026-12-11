@@ -2,6 +2,20 @@
   "name": "@ziggurat-cache/core",
   "version": "0.7.0",
   "description": "Multi-layer cache orchestrator with stampede protection",
+  "keywords": [
+    "cache",
+    "cache-stampede",
+    "caching",
+    "dogpile",
+    "layered-cache",
+    "multi-layer",
+    "stampede",
+    "ttl"
+  ],
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
+  },
   "license": "MIT",
   "author": "Carlos Cima",
   "repository": {
@@ -9,17 +23,11 @@
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/core"
   },
-  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/core#readme",
-  "bugs": {
-    "url": "https://github.com/camcima/ziggurat/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,20 +44,9 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": [
-    "cache",
-    "caching",
-    "multi-layer",
-    "layered-cache",
-    "stampede",
-    "dogpile",
-    "cache-stampede",
-    "ttl"
-  ],
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
@@ -57,12 +54,15 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json"
   },
+  "dependencies": {
+    "node-cache": "^5.1.2"
+  },
   "devDependencies": {
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
   },
-  "dependencies": {
-    "node-cache": "^5.1.2"
+  "engines": {
+    "node": ">=22"
   }
 }

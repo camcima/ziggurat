@@ -49,8 +49,8 @@ This is a pnpm workspace of six packages under `packages/`, all versioned in loc
 
 ```bash
 pnpm test              # run the unit tests of every package
-pnpm run lint          # type check (turbo typecheck) and ESLint
-pnpm run format        # format with Prettier
+pnpm run lint          # type check (turbo typecheck), then oxlint
+pnpm run format        # format with oxfmt
 pnpm run format:check  # check formatting without writing
 pnpm run build         # build every package with tsup
 pnpm run verify:pack   # pack the tarballs and check them as a consumer would
@@ -79,12 +79,29 @@ the backend does not answer. The SQLite suite needs no service.
 
 [Lefthook](https://github.com/evilmartians/lefthook) runs these checks:
 
-- **pre-commit** (in parallel): ESLint and `prettier --check` on staged files, plus
+- **pre-commit** (in parallel): `oxlint --deny-warnings` and `oxfmt --check` on staged files, plus
   `gitleaks git --pre-commit --staged --redact` when [gitleaks](https://github.com/gitleaks/gitleaks) is installed
 - **commit-msg**: commitlint validates the message against Conventional Commits
 - **pre-push**: gitleaks over the commits being pushed (`@{u}..HEAD`), when installed
 
 Install gitleaks if you can; CI scanning does not replace catching a secret before it is pushed.
+
+## Lint and format
+
+[oxlint](https://oxc.rs/docs/guide/usage/linter) lints with the shared rule set in
+`.oxlint/standard.json`, including type-aware rules, and
+[oxfmt](https://oxc.rs/docs/guide/usage/formatter) formats in the shared style from
+`.oxfmtrc.json`. Both files are copied from the camcima library standard, so change neither here.
+Repo-specific lint settings go in `.oxlintrc.json`: turn a rule off only as narrowly as possible,
+with the reason in a comment. Format ignores go in `.prettierignore`.
+
+ziggurat also keeps the stricter rules it had under typescript-eslint `strictTypeChecked`: an
+override in `.oxlintrc.json` turns them on for `packages/`. The type-aware rules resolve the
+`@ziggurat-cache/*` workspace imports through each package's built `dist/`. `pnpm run lint`
+builds the dependencies first, but running `oxlint` on its own and the pre-commit hook do not: in
+a fresh clone the hook fails with no-unsafe-* errors on "error typed" values until you run
+`pnpm run build` once. Rebuild after changing a package's exported types, too, or the packages
+that import it are linted against the old `dist/` types.
 
 ## Conventional Commits
 

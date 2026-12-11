@@ -1,10 +1,6 @@
-import type {
-  AdapterTtlOptions,
-  CacheEntry,
-  CacheSetEntry,
-} from "@ziggurat-cache/core";
-import { BaseCacheAdapter, decodeCacheEntry } from "@ziggurat-cache/core";
-import type { Redis } from "ioredis";
+import type { AdapterTtlOptions, CacheEntry, CacheSetEntry } from '@ziggurat-cache/core';
+import { BaseCacheAdapter, decodeCacheEntry } from '@ziggurat-cache/core';
+import type { Redis } from 'ioredis';
 
 export interface RedisAdapterOptions extends AdapterTtlOptions {
   client: Redis;
@@ -24,7 +20,7 @@ export interface RedisAdapterOptions extends AdapterTtlOptions {
 const DELETE_BATCH_SIZE = 500;
 
 export class RedisAdapter extends BaseCacheAdapter {
-  readonly name = "redis";
+  readonly name = 'redis';
   private readonly client: Redis;
   private readonly prefix: string;
   private readonly allowUnprefixedClear: boolean;
@@ -39,15 +35,11 @@ export class RedisAdapter extends BaseCacheAdapter {
   constructor(options: RedisAdapterOptions) {
     super(options);
     this.client = options.client;
-    this.prefix = options.prefix ?? "";
+    this.prefix = options.prefix ?? '';
     this.allowUnprefixedClear = options.allowUnprefixedClear ?? false;
-    const clientOptions = (
-      options.client as { options?: { keyPrefix?: unknown } }
-    ).options;
+    const clientOptions = (options.client as { options?: { keyPrefix?: unknown } }).options;
     this.clientKeyPrefix =
-      typeof clientOptions?.keyPrefix === "string"
-        ? clientOptions.keyPrefix
-        : "";
+      typeof clientOptions?.keyPrefix === 'string' ? clientOptions.keyPrefix : '';
   }
 
   private prefixedKey(key: string): string {
@@ -75,7 +67,7 @@ export class RedisAdapter extends BaseCacheAdapter {
     return entry;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     // undefined is never stored — JSON cannot round-trip it, and storing the
     // envelope without a value would read back as a hit carrying undefined.
@@ -86,8 +78,7 @@ export class RedisAdapter extends BaseCacheAdapter {
       await this.delete(key);
       return;
     }
-    const ttlInt =
-      effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
+    const ttlInt = effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
     const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
     const serialized = JSON.stringify({ value, expiresAt });
     const prefixed = this.prefixedKey(key);
@@ -104,7 +95,7 @@ export class RedisAdapter extends BaseCacheAdapter {
   }
 
   private static escapeGlob(literal: string): string {
-    return literal.replace(/[\\*?[\]]/g, "\\$&");
+    return literal.replace(/[\\*?[\]]/g, '\\$&');
   }
 
   /**
@@ -114,13 +105,10 @@ export class RedisAdapter extends BaseCacheAdapter {
    * `allowUnprefixedClear`.
    */
   private assertClearIsScoped(): void {
-    if (
-      this.clientKeyPrefix + this.prefix === "" &&
-      !this.allowUnprefixedClear
-    ) {
+    if (this.clientKeyPrefix + this.prefix === '' && !this.allowUnprefixedClear) {
       throw new Error(
-        "RedisAdapter.clear()/flushAll() would delete every key in the database because no prefix is configured. " +
-          "Set a `prefix`, or pass `allowUnprefixedClear: true` if wiping the whole database is intended.",
+        'RedisAdapter.clear()/flushAll() would delete every key in the database because no prefix is configured. ' +
+          'Set a `prefix`, or pass `allowUnprefixedClear: true` if wiping the whole database is intended.',
       );
     }
   }
@@ -132,22 +120,15 @@ export class RedisAdapter extends BaseCacheAdapter {
    * keeps memory bounded however large the keyspace is.
    */
   private async *scanKeyBatches(): AsyncGenerator<string[]> {
-    const pattern =
-      RedisAdapter.escapeGlob(this.clientKeyPrefix + this.prefix) + "*";
-    let cursor = "0";
+    const pattern = RedisAdapter.escapeGlob(this.clientKeyPrefix + this.prefix) + '*';
+    let cursor = '0';
     do {
-      const [nextCursor, batch] = await this.client.scan(
-        cursor,
-        "MATCH",
-        pattern,
-        "COUNT",
-        100,
-      );
+      const [nextCursor, batch] = await this.client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
       cursor = nextCursor;
       if (batch.length > 0) {
         yield batch.map((k) => k.slice(this.clientKeyPrefix.length));
       }
-    } while (cursor !== "0");
+    } while (cursor !== '0');
   }
 
   /** Delete keys (as the client addresses them) in bounded UNLINK batches. */
@@ -161,18 +142,11 @@ export class RedisAdapter extends BaseCacheAdapter {
     this.checkPipelineErrors(results);
   }
 
-  private checkPipelineErrors(
-    results: Array<[Error | null, unknown]> | null,
-  ): void {
+  private checkPipelineErrors(results: Array<[Error | null, unknown]> | null): void {
     if (!results) return;
-    const errors = results
-      .filter(([err]) => err !== null)
-      .map(([err]) => err as Error);
+    const errors = results.filter(([err]) => err !== null).map(([err]) => err as Error);
     if (errors.length > 0) {
-      throw new AggregateError(
-        errors,
-        `${String(errors.length)} Redis pipeline command(s) failed`,
-      );
+      throw new AggregateError(errors, `${String(errors.length)} Redis pipeline command(s) failed`);
     }
   }
 
@@ -245,8 +219,7 @@ export class RedisAdapter extends BaseCacheAdapter {
         queued++;
         continue;
       }
-      const ttlInt =
-        effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
+      const ttlInt = effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
       const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
       const serialized = JSON.stringify({ value: entry.value, expiresAt });
 

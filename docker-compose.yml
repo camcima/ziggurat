@@ -15,11 +15,11 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - '6379:6379'
     profiles:
       - redis
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 5
@@ -27,11 +27,11 @@ services:
   memcached:
     image: memcached:1-alpine
     ports:
-      - "11211:11211"
+      - '11211:11211'
     profiles:
       - memcached
     healthcheck:
-      test: ["CMD-SHELL", "echo stats | nc localhost 11211 | grep -q pid"]
+      test: ['CMD-SHELL', 'echo stats | nc localhost 11211 | grep -q pid']
       interval: 5s
       timeout: 3s
       retries: 5

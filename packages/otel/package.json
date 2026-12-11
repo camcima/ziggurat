@@ -2,6 +2,19 @@
   "name": "@ziggurat-cache/otel",
   "version": "0.7.0",
   "description": "OpenTelemetry instrumentation for @ziggurat-cache/core multi-layer cache",
+  "keywords": [
+    "cache",
+    "instrumentation",
+    "layered-cache",
+    "metrics",
+    "observability",
+    "opentelemetry",
+    "otel"
+  ],
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/otel#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
+  },
   "license": "MIT",
   "author": "Carlos Cima",
   "repository": {
@@ -9,17 +22,11 @@
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/otel"
   },
-  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/otel#readme",
-  "bugs": {
-    "url": "https://github.com/camcima/ziggurat/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,19 +43,9 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": [
-    "cache",
-    "opentelemetry",
-    "otel",
-    "metrics",
-    "observability",
-    "instrumentation",
-    "layered-cache"
-  ],
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
@@ -59,14 +56,17 @@
   "dependencies": {
     "@ziggurat-cache/core": "workspace:^"
   },
-  "peerDependencies": {
-    "@opentelemetry/api": "^1.0.0"
-  },
   "devDependencies": {
     "@opentelemetry/api": "^1.10.0",
-    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-metrics": "^3.1.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "@opentelemetry/api": "^1.0.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

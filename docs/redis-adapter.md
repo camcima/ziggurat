@@ -13,11 +13,11 @@ npm install @ziggurat-cache/redis ioredis
 ## Basic Setup
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
-const redis = new Redis("redis://localhost:6379");
+const redis = new Redis('redis://localhost:6379');
 
 const cache = new CacheManager({
   layers: [
@@ -46,12 +46,12 @@ Use the `prefix` option to namespace keys and avoid collisions when sharing a Re
 ```ts
 const userCache = new RedisAdapter({
   client: redis,
-  prefix: "myapp:users:",
+  prefix: 'myapp:users:',
 });
 
 const productCache = new RedisAdapter({
   client: redis,
-  prefix: "myapp:products:",
+  prefix: 'myapp:products:',
 });
 ```
 
@@ -104,15 +104,12 @@ You can share a single ioredis client across multiple `RedisAdapter` instances. 
 const redis = new Redis();
 
 const cache = new CacheManager({
-  layers: [
-    new MemoryAdapter(),
-    new RedisAdapter({ client: redis, prefix: "cache:" }),
-  ],
+  layers: [new MemoryAdapter(), new RedisAdapter({ client: redis, prefix: 'cache:' })],
 });
 
 const sessionStore = new RedisAdapter({
   client: redis,
-  prefix: "sessions:",
+  prefix: 'sessions:',
 });
 ```
 
@@ -121,7 +118,7 @@ const sessionStore = new RedisAdapter({
 The `RedisAdapter` does not manage the Redis connection. You are responsible for creating and closing the client:
 
 ```ts
-const redis = new Redis("redis://localhost:6379");
+const redis = new Redis('redis://localhost:6379');
 
 // ... use the cache ...
 
@@ -132,7 +129,7 @@ await redis.quit();
 For applications with graceful shutdown:
 
 ```ts
-process.on("SIGTERM", async () => {
+process.on('SIGTERM', async () => {
   await redis.quit();
   process.exit(0);
 });
@@ -144,27 +141,27 @@ Since you provide your own ioredis client, you can use any ioredis-supported top
 
 ```ts
 // Cluster
-import Redis from "ioredis";
+import Redis from 'ioredis';
 
 const cluster = new Redis.Cluster([
-  { host: "node1", port: 6379 },
-  { host: "node2", port: 6379 },
+  { host: 'node1', port: 6379 },
+  { host: 'node2', port: 6379 },
 ]);
 
-const adapter = new RedisAdapter({ client: cluster as any, prefix: "app:" });
+const adapter = new RedisAdapter({ client: cluster as any, prefix: 'app:' });
 ```
 
 ```ts
 // Sentinel
 const redis = new Redis({
   sentinels: [
-    { host: "sentinel1", port: 26379 },
-    { host: "sentinel2", port: 26379 },
+    { host: 'sentinel1', port: 26379 },
+    { host: 'sentinel2', port: 26379 },
   ],
-  name: "mymaster",
+  name: 'mymaster',
 });
 
-const adapter = new RedisAdapter({ client: redis, prefix: "app:" });
+const adapter = new RedisAdapter({ client: redis, prefix: 'app:' });
 ```
 
 ## Serialization
@@ -178,7 +175,7 @@ The adapter uses `JSON.stringify` / `JSON.parse` for serialization. This means:
 If you need to cache non-JSON-serializable values, serialize them before passing to the cache:
 
 ```ts
-await cache.set("dates", {
+await cache.set('dates', {
   createdAt: date.toISOString(),
   updatedAt: date.toISOString(),
 });
@@ -204,7 +201,7 @@ Ziggurat's CacheManager automatically skips failing layers. If Redis is down, yo
 
 ```ts
 const client = new Redis({
-  host: "localhost",
+  host: 'localhost',
   commandTimeout: 250, // ms; a command with no reply by then rejects
 });
 ```

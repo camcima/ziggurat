@@ -11,11 +11,11 @@ npm install @ziggurat-cache/core @ziggurat-cache/sqlite better-sqlite3
 ## Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { SQLiteAdapter } from "@ziggurat-cache/sqlite";
-import Database from "better-sqlite3";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { SQLiteAdapter } from '@ziggurat-cache/sqlite';
+import Database from 'better-sqlite3';
 
-const db = new Database("cache.db");
+const db = new Database('cache.db');
 
 const cache = new CacheManager({
   layers: [

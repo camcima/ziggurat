@@ -10,9 +10,9 @@ export interface CacheSetEntry<T> {
 }
 
 export type TtlResult =
-  | { kind: "missing" }
-  | { kind: "permanent" }
-  | { kind: "expiring"; ttlMs: number };
+  | { kind: 'missing' }
+  | { kind: 'permanent' }
+  | { kind: 'expiring'; ttlMs: number };
 
 export interface AdapterTtlOptions {
   /**
@@ -40,7 +40,7 @@ export interface CacheAdapter {
   readonly name: string;
   readonly ttlPolicy?: AdapterTtlPolicy;
   get<T>(key: string): Promise<CacheEntry<T> | null>;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   set<T>(key: string, value: T, ttlMs?: number): Promise<void>;
   delete(key: string): Promise<void>;
   clear(): Promise<void>;
@@ -95,16 +95,7 @@ export interface CacheDeleteEvent {
 export interface CacheErrorEvent {
   key: string;
   namespace?: string;
-  operation:
-    | "get"
-    | "set"
-    | "delete"
-    | "has"
-    | "getTtl"
-    | "mget"
-    | "mset"
-    | "mdel"
-    | "backfill";
+  operation: 'get' | 'set' | 'delete' | 'has' | 'getTtl' | 'mget' | 'mset' | 'mdel' | 'backfill';
   layerName: string;
   layerIndex: number;
   error: unknown;
@@ -168,9 +159,9 @@ export type CacheEventMap = {
   delete: CacheDeleteEvent;
   error: CacheErrorEvent;
   backfill: CacheBackfillEvent;
-  "wrap:hit": CacheWrapHitEvent;
-  "wrap:miss": CacheWrapMissEvent;
-  "wrap:coalesce": CacheWrapCoalesceEvent;
+  'wrap:hit': CacheWrapHitEvent;
+  'wrap:miss': CacheWrapMissEvent;
+  'wrap:coalesce': CacheWrapCoalesceEvent;
   mget: CacheMgetEvent;
   mset: CacheMsetEvent;
   mdel: CacheMdelEvent;
@@ -178,7 +169,7 @@ export type CacheEventMap = {
 
 // ── Options ──
 
-import type { TypedEventEmitter } from "./event-emitter.js";
+import type { TypedEventEmitter } from './event-emitter.js';
 
 export interface CacheManagerOptions {
   layers: CacheAdapter[];
@@ -201,7 +192,7 @@ export interface CacheManagerOptions {
    * window where the value is not yet cached. Write failures still surface
    * via "error" events.
    */
-  wrapWrites?: "await" | "background";
+  wrapWrites?: 'await' | 'background';
   /**
    * When true, set/mset/delete/mdel throw an AggregateError if EVERY
    * layer fails the write. Default false (writes never throw; failures
@@ -248,5 +239,5 @@ export interface MemoryAdapterOptions extends AdapterTtlOptions {
    * (functions, symbols) are skipped like `undefined`: nothing is stored, and
    * reads, `has()`, and `keys()` all report a miss.
    */
-  serialization?: "reference" | "json";
+  serialization?: 'reference' | 'json';
 }

@@ -13,11 +13,11 @@ npm install @ziggurat-cache/sqlite better-sqlite3
 ## Basic Setup
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { SQLiteAdapter } from "@ziggurat-cache/sqlite";
-import Database from "better-sqlite3";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { SQLiteAdapter } from '@ziggurat-cache/sqlite';
+import Database from 'better-sqlite3';
 
-const db = new Database("./cache.db");
+const db = new Database('./cache.db');
 
 const cache = new CacheManager({
   layers: [
@@ -69,12 +69,12 @@ Reads clean up as they go: a `get` that finds an expired or unparseable row dele
 Multiple adapters can share the same database and table with different namespaces:
 
 ```ts
-const userCache = new SQLiteAdapter({ db, namespace: "users" });
-const productCache = new SQLiteAdapter({ db, namespace: "products" });
+const userCache = new SQLiteAdapter({ db, namespace: 'users' });
+const productCache = new SQLiteAdapter({ db, namespace: 'products' });
 
 // These are completely isolated from each other
-await userCache.set("42", "Alice");
-await productCache.set("42", "Widget");
+await userCache.set('42', 'Alice');
+await productCache.set('42', 'Widget');
 ```
 
 `clear()` only removes entries in the adapter's namespace. `flushAll()` removes all entries across all namespaces.

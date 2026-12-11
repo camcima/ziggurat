@@ -5,7 +5,7 @@ import type {
   CacheEntry,
   CacheSetEntry,
   TtlResult,
-} from "./types.js";
+} from './types.js';
 
 /**
  * Run fn over items with at most `limit` calls in flight, settling every one
@@ -16,29 +16,25 @@ async function settleWithConcurrency<I, R>(
   limit: number,
   fn: (item: I) => Promise<R>,
 ): Promise<PromiseSettledResult<R>[]> {
-  const results = new Array<PromiseSettledResult<R>>(items.length);
+  const results = Array.from<PromiseSettledResult<R>>({ length: items.length });
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < items.length) {
       const index = next++;
       try {
-        results[index] = { status: "fulfilled", value: await fn(items[index]) };
+        results[index] = { status: 'fulfilled', value: await fn(items[index]) };
       } catch (reason) {
-        results[index] = { status: "rejected", reason };
+        results[index] = { status: 'rejected', reason };
       }
     }
   };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, worker),
-  );
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
 
 /** Reject with the first failure, after every operation has settled. */
 function throwFirstRejection(results: PromiseSettledResult<unknown>[]): void {
-  const failed = results.find(
-    (r): r is PromiseRejectedResult => r.status === "rejected",
-  );
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
   if (failed) throw failed.reason;
 }
 
@@ -55,21 +51,15 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
   protected batchConcurrency = 32;
 
   constructor(ttlOptions: AdapterTtlOptions = {}) {
-    BaseCacheAdapter.assertValidTtlOption(
-      "defaultTtlMs",
-      ttlOptions.defaultTtlMs,
-    );
-    BaseCacheAdapter.assertValidTtlOption("maxTtlMs", ttlOptions.maxTtlMs);
+    BaseCacheAdapter.assertValidTtlOption('defaultTtlMs', ttlOptions.defaultTtlMs);
+    BaseCacheAdapter.assertValidTtlOption('maxTtlMs', ttlOptions.maxTtlMs);
     this.ttlPolicy = Object.freeze({
       defaultTtlMs: ttlOptions.defaultTtlMs,
       maxTtlMs: ttlOptions.maxTtlMs,
     });
   }
 
-  private static assertValidTtlOption(
-    name: string,
-    value: number | undefined,
-  ): void {
+  private static assertValidTtlOption(name: string, value: number | undefined): void {
     // Zero is rejected too: adapters drop writes whose effective TTL is
     // <= 0, so a zero cap or default would silently store nothing.
     if (value !== undefined && (!Number.isFinite(value) || value <= 0)) {
@@ -88,9 +78,7 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
    */
   protected resolveTtl(ttlMs?: number): number | undefined {
     if (ttlMs !== undefined && !Number.isFinite(ttlMs)) {
-      throw new Error(
-        `ttlMs must be a finite number of milliseconds (received ${String(ttlMs)}).`,
-      );
+      throw new Error(`ttlMs must be a finite number of milliseconds (received ${String(ttlMs)}).`);
     }
     const { defaultTtlMs, maxTtlMs } = this.ttlPolicy;
     const requested = ttlMs ?? defaultTtlMs;
@@ -100,7 +88,7 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
   }
 
   abstract get<T>(key: string): Promise<CacheEntry<T> | null>;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   abstract set<T>(key: string, value: T, ttlMs?: number): Promise<void>;
   abstract delete(key: string): Promise<void>;
   abstract clear(): Promise<void>;
@@ -111,19 +99,17 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
 
   async getTtl(key: string): Promise<TtlResult> {
     const entry = await this.get(key);
-    if (entry === null) return { kind: "missing" };
-    if (entry.expiresAt === null) return { kind: "permanent" };
+    if (entry === null) return { kind: 'missing' };
+    if (entry.expiresAt === null) return { kind: 'permanent' };
     return {
-      kind: "expiring",
+      kind: 'expiring',
       ttlMs: Math.max(0, entry.expiresAt - Date.now()),
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async keys(): Promise<string[]> {
-    throw new Error(
-      `${this.name} does not support key enumeration. Override keys() to enable.`,
-    );
+    throw new Error(`${this.name} does not support key enumeration. Override keys() to enable.`);
   }
 
   /**
@@ -136,17 +122,11 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
    */
   async mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>> {
     const result = new Map<string, CacheEntry<T>>();
-    const settled = await settleWithConcurrency(
-      keys,
-      this.batchConcurrency,
-      async (key) => {
-        const entry = await this.get<T>(key);
-        if (entry !== null) result.set(key, entry);
-      },
-    );
-    const failures = settled.filter(
-      (s): s is PromiseRejectedResult => s.status === "rejected",
-    );
+    const settled = await settleWithConcurrency(keys, this.batchConcurrency, async (key) => {
+      const entry = await this.get<T>(key);
+      if (entry !== null) result.set(key, entry);
+    });
+    const failures = settled.filter((s): s is PromiseRejectedResult => s.status === 'rejected');
     if (failures.length > 0 && failures.length === keys.length) {
       throw new AggregateError(
         failures.map((f) => f.reason as unknown),
@@ -166,9 +146,7 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
 
   async mdel(keys: readonly string[]): Promise<void> {
     throwFirstRejection(
-      await settleWithConcurrency(keys, this.batchConcurrency, (k) =>
-        this.delete(k),
-      ),
+      await settleWithConcurrency(keys, this.batchConcurrency, (k) => this.delete(k)),
     );
   }
 

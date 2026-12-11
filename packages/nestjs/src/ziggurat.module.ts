@@ -1,26 +1,21 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument */
-import {
-  Inject,
-  Module,
-  type DynamicModule,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
-import { CacheManager, type CacheManagerOptions } from "@ziggurat-cache/core";
-import { CACHE_MANAGER } from "./constants.js";
+import { Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
+import { CacheManager, type CacheManagerOptions } from '@ziggurat-cache/core';
+import { CACHE_MANAGER } from './constants.js';
 
+// Public API typed like Nest's own ModuleMetadata.imports and FactoryProvider
+// (useFactory, inject), which take any module, token or injected value.
 export interface ZigguratModuleAsyncOptions {
+  // oxlint-disable-next-line typescript/no-explicit-any -- public API, mirrors Nest's module imports
   imports?: any[];
-  useFactory: (
-    ...args: any[]
-  ) => CacheManagerOptions | Promise<CacheManagerOptions>;
+  // oxlint-disable-next-line typescript/no-explicit-any -- public API, mirrors Nest's FactoryProvider.useFactory
+  useFactory: (...args: any[]) => CacheManagerOptions | Promise<CacheManagerOptions>;
+  // oxlint-disable-next-line typescript/no-explicit-any -- public API, mirrors Nest's FactoryProvider.inject
   inject?: any[];
 }
 
 @Module({})
 export class ZigguratModule implements OnApplicationShutdown {
-  constructor(
-    @Inject(CACHE_MANAGER) private readonly cacheManager: CacheManager,
-  ) {}
+  constructor(@Inject(CACHE_MANAGER) private readonly cacheManager: CacheManager) {}
 
   /**
    * Release what the cache layers started (such as MemoryAdapter's expiry
@@ -55,7 +50,7 @@ export class ZigguratModule implements OnApplicationShutdown {
       providers: [
         {
           provide: CACHE_MANAGER,
-          useFactory: async (...args: any[]) => {
+          useFactory: async (...args: unknown[]) => {
             const config = await options.useFactory(...args);
             return new CacheManager(config);
           },

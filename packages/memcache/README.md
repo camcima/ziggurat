@@ -11,11 +11,11 @@ npm install @ziggurat-cache/core @ziggurat-cache/memcache memjs
 ## Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { MemcacheAdapter } from "@ziggurat-cache/memcache";
-import memjs from "memjs";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { MemcacheAdapter } from '@ziggurat-cache/memcache';
+import memjs from 'memjs';
 
-const memcached = memjs.Client.create("localhost:11211");
+const memcached = memjs.Client.create('localhost:11211');
 
 const cache = new CacheManager({
   layers: [

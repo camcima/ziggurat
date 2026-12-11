@@ -1,0 +1,88 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // The shared rules live in .oxlint/standard.json, byte-copied from the standard. This file
+  // adds only what is specific to this repo: `ignorePatterns` (oxlint already skips what
+  // .gitignore lists) and `overrides`, each disable with its reason.
+  "extends": ["./.oxlint/standard.json"],
+  "options": {
+    "typeAware": true
+  },
+  "overrides": [
+    {
+      // ziggurat linted its TypeScript with typescript-eslint `strictTypeChecked` before the
+      // move to oxlint. These are the oxlint equivalents of the rules that config adds on top
+      // of the shared set (recommended + recommended-type-checked), with its stricter options for
+      // ban-ts-comment, restrict-plus-operands and restrict-template-expressions.
+      // no-meaningless-void-operator, no-misused-spread and no-useless-default-assignment are not
+      // listed: they are in oxlint's correctness category, which the shared set already turns on.
+      // no-unnecessary-condition is still in oxlint's nursery: if an oxc update makes it report
+      // false positives, turn it off here and say so rather than disabling it line by line.
+      "files": ["packages/**/*.ts"],
+      "rules": {
+        "typescript/no-confusing-void-expression": "error",
+        "typescript/no-deprecated": "error",
+        "typescript/no-dynamic-delete": "error",
+        "typescript/no-extraneous-class": "error",
+        "typescript/no-generated-empty-object-type": "error",
+        "typescript/no-invalid-void-type": "error",
+        "typescript/no-mixed-enums": "error",
+        "typescript/no-non-null-asserted-nullish-coalescing": "error",
+        "typescript/no-non-null-assertion": "error",
+        "typescript/no-unnecessary-boolean-literal-compare": "error",
+        "typescript/no-unnecessary-condition": "error",
+        "typescript/no-unnecessary-template-expression": "error",
+        "typescript/no-unnecessary-type-arguments": "error",
+        "typescript/no-unnecessary-type-conversion": "error",
+        "typescript/no-unnecessary-type-parameters": "error",
+        "typescript/no-unsafe-class-instance-assignment": "error",
+        "typescript/no-unsafe-enum-assignment": "error",
+        "no-useless-constructor": "error",
+        "typescript/prefer-literal-enum-member": "error",
+        "typescript/prefer-reduce-type-parameter": "error",
+        "typescript/prefer-return-this-type": "error",
+        "typescript/related-getter-setter-pairs": "error",
+        "typescript/return-await": ["error", "error-handling-correctness-only"],
+        "typescript/unified-signatures": "error",
+        "typescript/use-unknown-in-catch-callback-variable": "error",
+        "typescript/ban-ts-comment": ["error", { "minimumDescriptionLength": 10 }],
+        "typescript/restrict-plus-operands": [
+          "error",
+          {
+            "allowAny": false,
+            "allowBoolean": false,
+            "allowNullish": false,
+            "allowNumberAndString": false,
+            "allowRegExp": false
+          }
+        ],
+        "typescript/restrict-template-expressions": [
+          "error",
+          {
+            "allowAny": false,
+            "allowBoolean": false,
+            "allowNever": false,
+            "allowNullish": false,
+            "allowNumber": false,
+            "allowRegExp": false
+          }
+        ]
+      }
+    },
+    {
+      // Tests keep the shared rules but not all of the strictTypeChecked extras, as under
+      // ESLint: non-null assertions on values a test has just set up, empty or static-only
+      // classes as NestJS module and provider fixtures, one-use type parameters in test helpers,
+      // and `() => void` shorthand callbacks are test idioms. restrict-template-expressions goes
+      // back to the shared (recommended) options, so numbers and booleans may appear in test
+      // names and keys.
+      "files": ["packages/*/tests/**/*.ts"],
+      "rules": {
+        "typescript/no-confusing-void-expression": "off",
+        "typescript/no-extraneous-class": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/restrict-template-expressions": "error"
+      }
+    }
+  ]
+}

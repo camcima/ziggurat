@@ -144,18 +144,16 @@ npm install @ziggurat-cache/otel @opentelemetry/api
 ### Basic Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
 
 const cache = new CacheManager({
-  namespace: "users",
+  namespace: 'users',
   layers: [new MemoryAdapter({ defaultTtlMs: 300_000 })],
 });
 
 // wrap: fetch from cache or compute and cache
 // Key is stored as "users:profile:42"
-const user = await cache.wrap(`profile:${userId}`, async () =>
-  db.users.findById(userId),
-);
+const user = await cache.wrap(`profile:${userId}`, async () => db.users.findById(userId));
 ```
 
 ### Multi-Layer Caching
@@ -163,12 +161,12 @@ const user = await cache.wrap(`profile:${userId}`, async () =>
 Each adapter manages its own TTL — memory expires fast, Redis holds data longer:
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 const cache = new CacheManager({
-  namespace: "products",
+  namespace: 'products',
   layers: [
     new MemoryAdapter({ maxTtlMs: 30_000 }), // L1: capped at 30s
     new RedisAdapter({ client: new Redis(), defaultTtlMs: 600_000 }), // L2: 10min TTL
@@ -183,9 +181,9 @@ const product = await cache.wrap(id, async () => api.getProduct(id));
 
 ```ts
 // app.module.ts
-import { Module } from "@nestjs/common";
-import { ZigguratModule } from "@ziggurat-cache/nestjs";
-import { MemoryAdapter } from "@ziggurat-cache/core";
+import { Module } from '@nestjs/common';
+import { ZigguratModule } from '@ziggurat-cache/nestjs';
+import { MemoryAdapter } from '@ziggurat-cache/core';
 
 @Module({
   imports: [
@@ -197,8 +195,8 @@ import { MemoryAdapter } from "@ziggurat-cache/core";
 export class AppModule {}
 
 // user.service.ts
-import { Injectable } from "@nestjs/common";
-import { Cached } from "@ziggurat-cache/nestjs";
+import { Injectable } from '@nestjs/common';
+import { Cached } from '@ziggurat-cache/nestjs';
 
 @Injectable()
 export class UserService {

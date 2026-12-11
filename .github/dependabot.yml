@@ -1,4 +1,5 @@
 version: 2
+
 updates:
   - package-ecosystem: npm
     directory: /
@@ -6,27 +7,55 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     # Wait 7 days after a release before opening an update PR, matching the
-    # pnpm minimumReleaseAge cooldown, so freshly published (possibly
-    # compromised) versions have time to be caught before we pull them in.
+    # pnpm minimumReleaseAge, so freshly published (possibly compromised)
+    # versions have time to be caught before we pull them in.
     cooldown:
       default-days: 7
+    commit-message:
+      prefix: "chore(deps)"
+    # Every ignore entry needs a comment with the reason AND the exit condition.
     ignore:
+      # Majors only: @types/node majors track Node.js majors, so moving to a
+      # new one is a deliberate decision rather than a weekly bump. Minor and
+      # patch updates within the current major still flow through. Lift this
+      # entry when the repo's minimum supported Node major moves.
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
       # tsup 8.5.1 inlines rollup-plugin-dts 6.1.1 (built against TypeScript
       # 5.7) into its own bundle. On TypeScript 7 the dts build dies with
       # "Cannot read properties of undefined (reading
       # 'useCaseSensitiveFileNames')", and because the copy is bundled rather
-      # than resolved, a pnpm override cannot replace it. Hold TypeScript on
-      # 6.x -- minor and patch updates still flow. Drop this entry once tsup
-      # ships a rollup-plugin-dts new enough to handle TypeScript 7.
+      # than resolved, a pnpm override cannot replace it. typescript-eslint
+      # also supports only TypeScript < 6.1. Hold TypeScript on 6.x; minor and
+      # patch updates still flow. Lift this entry once tsup ships a
+      # rollup-plugin-dts that handles TypeScript 7 and typescript-eslint
+      # supports it.
       - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-      # Held by maintainer (2026-10): remove this entry to resume updates
+        update-types:
+          - version-update:semver-major
+      # Held by the maintainer (2026-10): NestJS updates are taken by hand,
+      # because the nestjs package's peer range spans 10 to 12. Remove this
+      # entry to resume updates.
       - dependency-name: "@nestjs/*"
+    # Dependabot places a dependency in the FIRST group whose patterns match,
+    # so order matters: catch-alls stay last. Anything matching no group still
+    # gets its own PR, which is what keeps majors reviewable.
     groups:
+      # Add repo-specific groups above these (for example a `nestjs` group for
+      # packages that must move as a unit).
       dev-dependencies:
         dependency-type: development
+        update-types:
+          - minor
+          - patch
       production-dependencies:
         dependency-type: production
+        update-types:
+          - minor
+          - patch
+      # Majors are intentionally left ungrouped so each lands in its own PR
+      # with its own changelog to read.
 
   - package-ecosystem: github-actions
     directory: /
@@ -35,12 +64,24 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    commit-message:
+      prefix: "ci(deps)"
     groups:
-      # init and analyze must always run the same version of the action -- a
-      # mismatch fails the job with "Loaded a configuration file for version
-      # X, but running version Y". Dependabot treats each subpath as its own
+      # init and analyze must always run the same version of the action; a
+      # mismatch fails the job ("Loaded a configuration file for version X,
+      # but running version Y"). Dependabot treats each subpath as its own
       # dependency, so without this group it opens one PR per step and neither
-      # can pass CI on its own.
-      codeql-action:
+      # can pass CI on its own. All update types: the constraint is that the
+      # SHAs match, regardless of how far the version moved.
+      codeql:
         patterns:
           - "github/codeql-action*"
+      # Remaining actions are SHA-pinned and exercised by CI on every PR, so
+      # minor and patch bumps batch safely. Majors fall through to their own
+      # PR: an action major can change inputs or runtime.
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch

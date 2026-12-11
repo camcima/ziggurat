@@ -1,0 +1,33 @@
+CONTRIBUTING.md
+  s_3ba5b4e6c24bc7::t_3c0435720f7747 5,7-12,23,27-35,37,39,41-48,50-59,61-63,65,67,69-72,74-98,121-124,135,145,147-151,153,155-161,163,165-166,168,170
+.github/ISSUE_TEMPLATE/bug_report.yml
+  s_3ba5b4e6c24bc7::t_e3a5b30ed46085 1-58
+.github/ISSUE_TEMPLATE/config.yml
+  s_3ba5b4e6c24bc7::t_0ce2be13b035d9 1-5
+.github/ISSUE_TEMPLATE/feature_request.yml
+  s_3ba5b4e6c24bc7::t_dd47abe4972140 1-35
+.github/PULL_REQUEST_TEMPLATE.md
+  s_3ba5b4e6c24bc7::t_3664927dd9fc40 1-24
+README.md
+  s_3ba5b4e6c24bc7::t_5fa45a32b6d31b 259-264,268,286
+RELEASING.md
+  s_3ba5b4e6c24bc7::t_66a3a98e906ea8 1-197
+SECURITY.md
+  s_3ba5b4e6c24bc7::t_51291f11898f95 1-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4fa2e2b0f01d4efa12793dc64073a0c55425508f",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

@@ -256,16 +256,16 @@ pnpm format:check
 
 ### CI
 
-| Tool            | Purpose                                                  | Workflow                      |
-| --------------- | -------------------------------------------------------- | ----------------------------- |
-| **CodeQL**      | Static analysis for security vulnerabilities             | `ci.yml` — push, PR, weekly   |
-| **OSV-Scanner** | Dependency vulnerability scanning (production deps only) | `ci.yml` — push, PR, weekly   |
-| **Semgrep**     | Code security patterns and bug detection                 | `ci.yml` — push, PR, weekly   |
-| **Dependabot**  | Automated dependency and Actions updates                 | `dependabot.yml` — weekly PRs |
+| Tool            | Purpose                                                      | Workflow                      |
+| --------------- | ------------------------------------------------------------ | ----------------------------- |
+| **CodeQL**      | Static analysis for security vulnerabilities                 | `ci.yml` — push, PR, weekly   |
+| **OSV-Scanner** | Dependency vulnerability scanning (whole lockfile, blocking) | `ci.yml` — push, PR, weekly   |
+| **Semgrep**     | Code security patterns and bug detection                     | `ci.yml` — push, PR, weekly   |
+| **Dependabot**  | Automated dependency and Actions updates                     | `dependabot.yml` — weekly PRs |
 
 ### Local (Lefthook)
 
-**Gitleaks** runs automatically on every commit via Lefthook, scanning staged files for secrets. Requires [Gitleaks](https://github.com/gitleaks/gitleaks#installing) installed locally.
+**Gitleaks** runs via Lefthook on every commit (staged changes) and every push (the commits being pushed), when [Gitleaks](https://github.com/gitleaks/gitleaks#installing) is installed locally; without it the hooks skip the scan.
 
 ### Manual Local Checks
 
@@ -283,7 +283,7 @@ pnpm audit
 pnpm security:secrets
 
 # Gitleaks on staged files only
-gitleaks protect --staged --no-banner
+gitleaks git --pre-commit --staged --redact --no-banner
 ```
 
 ## Contributing

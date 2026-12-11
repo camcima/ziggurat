@@ -1,0 +1,26 @@
+# The project target is a floor just under where coverage actually sits (ratchet
+# it up, never down), not an aspiration. Match it to the vitest thresholds.
+coverage:
+  status:
+    project:
+      default:
+        # Codecov's combined figure for main and for the migration PR (2026-12-10)
+        # is 100%. It reads the per-package coverage-final.json files, in which
+        # Codecov counts no partial branches, so it sits above Vitest's own
+        # branch numbers (the per-metric floors in each vitest.config.ts). Lower
+        # it to ~99 if it trips on branch-only gaps.
+        target: 100%
+    patch: false
+
+# Only for repos that upload more than one report (for example unit and
+# integration): hold the status until every upload has landed, or it is graded
+# on one half alone and reads as a drop. Uncomment, and add `flags:` to each
+# upload step in ci.yml.
+# codecov:
+#   notify:
+#     after_n_builds: 2
+# flags:
+#   unit:
+#     carryforward: false
+#   integration:
+#     carryforward: false

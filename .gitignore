@@ -4,8 +4,9 @@ node_modules/
 # Build output
 dist/
 
-# Test coverage
+# Test coverage and JUnit reports
 coverage/
+test-report.junit.xml
 
 # Environment
 .env*

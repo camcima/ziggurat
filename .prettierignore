@@ -1,18 +1,6 @@
-node_modules/
-dist/
-coverage/
-pnpm-lock.yaml
-.turbo/
-.claude/
-.specify/
-specs/
-docs/superpowers/
-initial_spec.md
-CHANGELOG.md
+# Repo-specific format ignores (oxfmt reads this file). oxfmt already skips
+# what .gitignore lists and lockfiles, and the shared .oxfmtrc.json ignores
+# CHANGELOG.md.
 
-# Byte-copied from the camcima library standard (lib-standards/templates);
-# they keep the templates' formatting.
-scripts/lib/
-scripts/release-guard.mjs
-scripts/release-notes.mjs
-scripts/verify-pack.mjs
+# Agent-written plans, kept as written.
+docs/superpowers/

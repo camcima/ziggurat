@@ -1,0 +1,29 @@
+packages/core/package.json
+  s_3ba5b4e6c24bc7::t_a69d957e619e96 6,12-15,36-37
+packages/memcache/package.json
+  s_3ba5b4e6c24bc7::t_f62ee0033361e8 6,12-15,36-37
+packages/nestjs/package.json
+  s_3ba5b4e6c24bc7::t_ea43f3d150f9da 6,12-15,36-37
+packages/otel/package.json
+  s_3ba5b4e6c24bc7::t_229da3ad946812 6,12-15,36-37
+packages/redis/package.json
+  s_3ba5b4e6c24bc7::t_83863946647ec7 6,12-15,36-37
+packages/sqlite/package.json
+  s_3ba5b4e6c24bc7::t_d7465e925f71f5 6,12-15,36-37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dc98444313ef520899a54b1852978ae2e382f002",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

@@ -42,6 +42,11 @@ export default tseslint.config(
       "**/*.mjs",
       "specs/",
       "vitest.workspace.ts",
+      // Byte-copied from the camcima library standard (lib-standards/templates).
+      "scripts/lib/",
+      "scripts/release-guard.mjs",
+      "scripts/release-notes.mjs",
+      "scripts/verify-pack.mjs",
     ],
   },
 );

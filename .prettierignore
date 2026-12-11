@@ -9,3 +9,10 @@ specs/
 docs/superpowers/
 initial_spec.md
 CHANGELOG.md
+
+# Byte-copied from the camcima library standard (lib-standards/templates);
+# they keep the templates' formatting.
+scripts/lib/
+scripts/release-guard.mjs
+scripts/release-notes.mjs
+scripts/verify-pack.mjs

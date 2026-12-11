@@ -16,7 +16,7 @@ async function settleWithConcurrency<I, R>(
   limit: number,
   fn: (item: I) => Promise<R>,
 ): Promise<PromiseSettledResult<R>[]> {
-  const results = new Array<PromiseSettledResult<R>>(items.length);
+  const results = Array.from<PromiseSettledResult<R>>({ length: items.length });
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < items.length) {
@@ -88,7 +88,7 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
   }
 
   abstract get<T>(key: string): Promise<CacheEntry<T> | null>;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   abstract set<T>(key: string, value: T, ttlMs?: number): Promise<void>;
   abstract delete(key: string): Promise<void>;
   abstract clear(): Promise<void>;
@@ -107,7 +107,7 @@ export abstract class BaseCacheAdapter implements CacheAdapter {
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async keys(): Promise<string[]> {
     throw new Error(`${this.name} does not support key enumeration. Override keys() to enable.`);
   }

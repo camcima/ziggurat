@@ -40,7 +40,7 @@ export interface CacheAdapter {
   readonly name: string;
   readonly ttlPolicy?: AdapterTtlPolicy;
   get<T>(key: string): Promise<CacheEntry<T> | null>;
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   set<T>(key: string, value: T, ttlMs?: number): Promise<void>;
   delete(key: string): Promise<void>;
   clear(): Promise<void>;

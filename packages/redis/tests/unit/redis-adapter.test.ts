@@ -197,7 +197,7 @@ describe('RedisAdapter', () => {
     it('should serialize complex objects', async () => {
       await adapter.set('key1', { nested: { data: [1, 2] } });
       const call = (mockRedis.set as ReturnType<typeof vi.fn>).mock.calls[0];
-      const stored = JSON.parse(call[1] as string);
+      const stored = JSON.parse(call[1] as string) as { value: unknown };
       expect(stored.value).toEqual({ nested: { data: [1, 2] } });
     });
 

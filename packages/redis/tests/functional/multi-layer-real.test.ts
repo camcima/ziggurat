@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import Redis from 'ioredis';
 import { RedisAdapter } from '../../src/redis-adapter.js';
 import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';

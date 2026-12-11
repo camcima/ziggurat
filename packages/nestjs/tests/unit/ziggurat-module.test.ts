@@ -27,7 +27,7 @@ describe('ZigguratModule', () => {
         ],
       }).compile();
 
-      const cacheManager = module.get(CACHE_MANAGER);
+      const cacheManager = module.get<CacheManager>(CACHE_MANAGER);
       expect(cacheManager).toBeInstanceOf(CacheManager);
     });
 
@@ -102,7 +102,7 @@ describe('ZigguratModule', () => {
         ],
       }).compile();
 
-      const cacheManager = module.get(CACHE_MANAGER);
+      const cacheManager = module.get<CacheManager>(CACHE_MANAGER);
       expect(cacheManager).toBeInstanceOf(CacheManager);
     });
 
@@ -127,7 +127,7 @@ describe('ZigguratModule', () => {
         ],
       }).compile();
 
-      const cacheManager = module.get(CACHE_MANAGER);
+      const cacheManager = module.get<CacheManager>(CACHE_MANAGER);
       expect(cacheManager).toBeInstanceOf(CacheManager);
     });
   });

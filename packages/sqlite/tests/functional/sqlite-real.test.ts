@@ -44,8 +44,8 @@ describe('SQLiteAdapter functional tests (real SQLite file)', () => {
       // Deliberately synchronous since SQLiteAdapter wraps sync in async
       db.exec('SELECT 1'); // ensure db is open
 
-      // Write data
-      const writeAdapter = new SQLiteAdapter({ db });
+      // Write data (constructing an adapter applies its pragmas and creates the table)
+      new SQLiteAdapter({ db });
       // Use the sync internals directly
       db.prepare(
         'INSERT OR REPLACE INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)',
@@ -54,7 +54,7 @@ describe('SQLiteAdapter functional tests (real SQLite file)', () => {
       // Close and reopen
       db.close();
       db = new Database(dbPath);
-      const readAdapter = new SQLiteAdapter({ db });
+      new SQLiteAdapter({ db });
       // Verify data persists - need to run async in a sync context
       const row = db
         .prepare('SELECT value FROM ziggurat_cache WHERE namespace = ? AND key = ?')

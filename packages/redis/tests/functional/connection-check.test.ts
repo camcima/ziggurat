@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import Redis from 'ioredis';
 
 const REDIS_URL = process.env.REDIS_URL;

@@ -56,7 +56,7 @@ export class TypedEventEmitter<TEventMap extends Record<string, unknown>> {
     // iteration, so a listener that subscribes to this same event would
     // otherwise receive the in-progress event (or loop forever if it
     // subscribes unconditionally). Matches Node's EventEmitter.
-    for (const { listener } of [...set]) {
+    for (const { listener } of Array.from(set)) {
       try {
         const result = (listener as Listener<TEventMap[K]>)(data);
         // An async listener returns a promise instead of throwing; without
@@ -73,7 +73,7 @@ export class TypedEventEmitter<TEventMap extends Record<string, unknown>> {
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- K narrows `event` to the event names, like on() and emit()
   hasListeners<K extends keyof TEventMap>(event: K): boolean {
     const set = this.listeners.get(event);
     return set !== undefined && set.size > 0;

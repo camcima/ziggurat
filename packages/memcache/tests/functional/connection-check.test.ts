@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import memjs from 'memjs';
 
 const MEMCACHE_URL = process.env.MEMCACHE_URL;

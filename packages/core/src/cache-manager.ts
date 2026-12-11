@@ -192,7 +192,7 @@ export class CacheManager {
     return null;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- forwards value to the generic CacheAdapter.set<T>()
   private async setLayers<T>(
     key: string,
     value: T,
@@ -220,7 +220,7 @@ export class CacheManager {
     return results;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     this.invalidateInFlight([key]);
     const results = await this.setLayers(key, value, ttlMs);

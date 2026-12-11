@@ -107,9 +107,10 @@ describe('@Cached() decorator', () => {
       }
     }
     const descriptor = Object.getOwnPropertyDescriptor(Service.prototype, 'find');
-    expect(Reflect.getMetadata('roles', descriptor!.value)).toEqual(['admin']);
-    expect(Reflect.getMetadata('scope', descriptor!.value)).toBe('read');
-    expect((descriptor!.value as { name: string }).name).toBe('find');
+    const wrapped = descriptor!.value as (id: string) => Promise<string>;
+    expect(Reflect.getMetadata('roles', wrapped)).toEqual(['admin']);
+    expect(Reflect.getMetadata('scope', wrapped)).toBe('read');
+    expect(wrapped.name).toBe('find');
   });
 
   describe('without an injected CacheManager', () => {

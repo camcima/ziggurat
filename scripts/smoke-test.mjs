@@ -50,9 +50,9 @@ const nsKey = 'smoke:user:1';
 let factoryCalls = 0;
 const results = await Promise.all(
   Array.from({ length: 5 }, () =>
-    cache.wrap('user:1', async () => {
+    cache.wrap('user:1', () => {
       factoryCalls++;
-      return { id: 1, name: 'Alice' };
+      return Promise.resolve({ id: 1, name: 'Alice' });
     }),
   ),
 );

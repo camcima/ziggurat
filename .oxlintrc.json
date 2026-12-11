@@ -14,7 +14,9 @@
       // of the shared set (recommended + recommended-type-checked), with its stricter options
       // for restrict-plus-operands and restrict-template-expressions. no-meaningless-void-operator,
       // no-misused-spread and no-useless-default-assignment are not listed: they are in oxlint's
-      // correctness category, which the shared set already turns on.
+      // correctness category, which the shared set already turns on. no-unnecessary-condition is
+      // still in oxlint's nursery: if an oxc update makes it report false positives, turn it off
+      // here and say so rather than disabling it line by line.
       "files": ["packages/**/*.ts"],
       "rules": {
         "typescript/no-confusing-void-expression": "error",
@@ -63,6 +65,22 @@
             "allowRegExp": false
           }
         ]
+      }
+    },
+    {
+      // Tests keep the shared rules but not all of the strictTypeChecked extras, as under
+      // ESLint: non-null assertions on values a test has just set up, empty or static-only
+      // classes as NestJS module and provider fixtures, one-use type parameters in test helpers,
+      // and `() => void` shorthand callbacks are test idioms. restrict-template-expressions goes
+      // back to the shared (recommended) options, so numbers and booleans may appear in test
+      // names and keys.
+      "files": ["packages/*/tests/**/*.ts"],
+      "rules": {
+        "typescript/no-confusing-void-expression": "off",
+        "typescript/no-extraneous-class": "off",
+        "typescript/no-non-null-assertion": "off",
+        "typescript/no-unnecessary-type-parameters": "off",
+        "typescript/restrict-template-expressions": "error"
       }
     }
   ]

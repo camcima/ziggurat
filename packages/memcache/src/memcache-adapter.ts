@@ -87,7 +87,7 @@ export class MemcacheAdapter extends BaseCacheAdapter {
     return entry;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- public generic API: T types the value the caller stores
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     // undefined is never stored — JSON cannot round-trip it, and storing the
     // envelope without a value would read back as a hit carrying undefined.

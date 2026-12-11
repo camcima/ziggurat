@@ -166,13 +166,13 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   ): Database.Statement {
     let stmt = cache.get(size);
     if (stmt === undefined) {
-      stmt = this.db.prepare(sql(new Array<string>(size).fill('?').join(',')));
+      stmt = this.db.prepare(sql(Array.from({ length: size }, () => '?').join(',')));
       cache.set(size, stmt);
     }
     return stmt;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
     const row = this.stmtGet.get(this.namespace, key) as
       | { value: string; expires_at: number | null }
@@ -195,7 +195,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     return { value: parsed, expiresAt: row.expires_at };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters, typescript/require-await -- public generic API with an async body over a synchronous backend
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     // undefined is never stored. Treat it as a no-op so every adapter agrees
     // on what set(key, undefined) means.
@@ -212,23 +212,23 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtSet.run(this.namespace, key, serialized, expiresAt);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async delete(key: string): Promise<void> {
     this.stmtDel.run(this.namespace, key);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async clear(): Promise<void> {
     this.stmtClear.run(this.namespace);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async has(key: string): Promise<boolean> {
     const row = this.stmtHas.get(this.namespace, key, Date.now());
     return row !== undefined;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async getTtl(key: string): Promise<TtlResult> {
     const row = this.stmtGetTtl.get(this.namespace, key) as
       | { expires_at: number | null }
@@ -247,7 +247,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     return { kind: 'expiring', ttlMs: remaining };
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async keys(): Promise<string[]> {
     const rows = this.stmtKeys.all(this.namespace, Date.now()) as Array<{
       key: string;
@@ -255,7 +255,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     return rows.map((r) => r.key);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>> {
     if (keys.length === 0) return new Map();
 
@@ -301,7 +301,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     return result;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void> {
     if (entries.length === 0) return;
 
@@ -325,7 +325,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     insertMany(entries);
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async mdel(keys: readonly string[]): Promise<void> {
     if (keys.length === 0) return;
 
@@ -349,7 +349,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
    * clear() (which is scoped to this adapter's namespace), flushAll()
    * wipes the whole table — use clear() for a per-namespace reset.
    */
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async flushAll(): Promise<void> {
     this.stmtFlushAll.run();
   }
@@ -359,7 +359,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
    * number of rows removed. Expired rows are otherwise only cleaned up
    * lazily on access — call this periodically in long-running processes.
    */
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async purgeExpired(): Promise<number> {
     const result = this.stmtPurge.run(this.namespace, Date.now());
     return result.changes;

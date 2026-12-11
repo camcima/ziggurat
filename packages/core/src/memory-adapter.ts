@@ -68,12 +68,12 @@ export class MemoryAdapter extends BaseCacheAdapter {
   }
 
   /** Stop the periodic expiry-check timer, as close() does. */
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   override async dispose(): Promise<void> {
     this.close();
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
     const k = storeKey(key);
     const raw = this.cache.get<unknown>(k);
@@ -88,7 +88,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters, @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters, typescript/require-await -- public generic API with an async body over a synchronous backend
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     // undefined is never stored — no backend can round-trip it, so every
     // adapter treats the write as a no-op (get/has/keys all report a miss).
@@ -145,23 +145,23 @@ export class MemoryAdapter extends BaseCacheAdapter {
     this.nextExpiryAt = next;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async delete(key: string): Promise<void> {
     this.cache.del(storeKey(key));
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async clear(): Promise<void> {
     this.cache.flushAll();
     this.nextExpiryAt = Number.POSITIVE_INFINITY;
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async has(key: string): Promise<boolean> {
     return this.cache.has(storeKey(key));
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async getTtl(key: string): Promise<TtlResult> {
     const k = storeKey(key);
     if (!this.cache.has(k)) return { kind: 'missing' };
@@ -171,7 +171,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     return { kind: 'expiring', ttlMs: Math.max(0, ttl - Date.now()) };
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async keys(): Promise<string[]> {
     // node-cache's keys() lists raw storage, including entries whose TTL has
     // passed but which nothing has read since. has() runs node-cache's expiry
@@ -183,7 +183,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
       .map((k) => k.slice(KEY_PREFIX.length));
   }
 
-  // eslint-disable-next-line @typescript-eslint/require-await
+  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async flushAll(): Promise<void> {
     this.cache.flushAll();
     this.nextExpiryAt = Number.POSITIVE_INFINITY;

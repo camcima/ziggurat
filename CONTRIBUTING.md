@@ -2,15 +2,14 @@
 
 Contributions are welcome! This guide covers the development workflow and conventions used in this project.
 
-## Getting Started
+## Prerequisites
 
-```bash
-git clone https://github.com/camcima/ziggurat.git
-cd ziggurat
-pnpm install
-```
-
-Running `pnpm install` automatically sets up [Lefthook](https://github.com/evilmartians/lefthook) git hooks, which enforce code quality and commit message standards.
+- Node.js 22.13 or later (22 or 24) for development, tests and builds; CI covers both
+- Node.js 24 to cut a release
+- pnpm (the version is pinned by `packageManager`; use [Corepack](https://nodejs.org/api/corepack.html) or `npm i -g pnpm`)
+- On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/): the release scripts spawn
+  `pnpm` and `npm` without a shell, and the git hooks run multi-line `sh` commands
+- Docker, only for the Redis and Memcached functional tests
 
 ### Node versions
 
@@ -21,29 +20,82 @@ Two different floors apply, and they are not the same number:
 | **Developing this repo**          | ≥ 22.13 | pnpm 11 loads the `node:sqlite` builtin, which does not exist before 22.13 |
 | **Consuming a published package** | ≥ 22    | The oldest supported Node.js line; Node 20 is end-of-life                  |
 
-The root `package.json` is `private: true`, so its `engines.node` (`>=22.13`) constrains contributors only. The six published packages declare `>=22` — `scripts/smoke-test.mjs` loads every bundle and exercises the core API on Node 22 and 24 in CI, so the claim stays honest.
+The root `package.json` is `private: true`, so its `engines.node` (`>=22.13`) constrains contributors only. The six published packages declare `>=22`. The `compat` CI job runs `scripts/smoke-test.mjs`, which loads every bundle and exercises the core API on Node 22 and 24, so the claim stays honest.
 
 Don't "fix" the mismatch by raising the packages to match the root. They describe different audiences.
 
-## Git Hooks
+## Setup
 
-This project uses Lefthook to run the following hooks automatically:
+```bash
+git clone https://github.com/camcima/ziggurat.git
+cd ziggurat
+pnpm install
+```
 
-### Pre-commit
+`pnpm install` also installs the git hooks (`prepare` runs `lefthook install`).
 
-- **Lint** — runs ESLint on staged `.js`, `.ts`, `.jsx`, `.tsx` files
-- **Format** — runs Prettier check on staged files
+## Development workflow
 
-### Commit Message
+This is a pnpm workspace of six packages under `packages/`, all versioned in lockstep. The root scripts run every package through [Turborepo](https://turborepo.com/):
 
-- **Commitlint** — validates that commit messages follow the [Conventional Commits](https://www.conventionalcommits.org/) specification
+| Package                    | Directory           |
+| -------------------------- | ------------------- |
+| `@ziggurat-cache/core`     | `packages/core`     |
+| `@ziggurat-cache/redis`    | `packages/redis`    |
+| `@ziggurat-cache/memcache` | `packages/memcache` |
+| `@ziggurat-cache/sqlite`   | `packages/sqlite`   |
+| `@ziggurat-cache/nestjs`   | `packages/nestjs`   |
+| `@ziggurat-cache/otel`     | `packages/otel`     |
 
-## Commit Message Format
+```bash
+pnpm test              # run the unit tests of every package
+pnpm run lint          # type check (turbo typecheck) and ESLint
+pnpm run format        # format with Prettier
+pnpm run format:check  # check formatting without writing
+pnpm run build         # build every package with tsup
+pnpm run verify:pack   # pack the tarballs and check them as a consumer would
+```
 
-All commits must follow the [Conventional Commits](https://www.conventionalcommits.org/) format, enforced by [`@commitlint/config-conventional`](https://github.com/conventional-changelog/commitlint/tree/master/%40commitlint/config-conventional):
+For watch mode, run `pnpm --filter @ziggurat-cache/<package> test:watch`.
+
+CI and the release tooling rely on these scripts plus `test:coverage`, `release`, `release:tag`
+and `prepare`; [RELEASING.md](./RELEASING.md#package-setup) lists all of them and the
+devDependencies they need.
+
+### Functional tests
+
+The Redis, Memcached and SQLite adapters also have functional tests against real backends:
+
+```bash
+docker compose --profile redis --profile memcached up -d
+cp .env.example .env    # REDIS_URL and MEMCACHE_URL
+pnpm test:functional    # redis, memcache and sqlite
+```
+
+Each Redis and Memcached suite starts with a connection check that fails when its URL is unset or
+the backend does not answer. The SQLite suite needs no service.
+
+## Git hooks
+
+[Lefthook](https://github.com/evilmartians/lefthook) runs these checks:
+
+- **pre-commit** (in parallel): ESLint and `prettier --check` on staged files, plus
+  `gitleaks git --pre-commit --staged --redact` when [gitleaks](https://github.com/gitleaks/gitleaks) is installed
+- **commit-msg**: commitlint validates the message against Conventional Commits
+- **pre-push**: gitleaks over the commits being pushed (`@{u}..HEAD`), when installed
+
+Install gitleaks if you can; CI scanning does not replace catching a secret before it is pushed.
+
+## Conventional Commits
+
+Commit messages and **pull request titles** must follow
+[Conventional Commits](https://www.conventionalcommits.org/), enforced by
+[`@commitlint/config-conventional`](https://github.com/conventional-changelog/commitlint/tree/master/%40commitlint/config-conventional).
+Pull requests are squash-merged and the squash title is what feeds `CHANGELOG.md`, so the
+`pr-title` check enforces it.
 
 ```
-<type>(<scope>): <description>
+<type>[optional scope]: <description>
 
 [optional body]
 
@@ -66,6 +118,10 @@ All commits must follow the [Conventional Commits](https://www.conventionalcommi
 | `chore`    | Other changes that don't modify src or test files         |
 | `revert`   | Reverts a previous commit                                 |
 
+`feat`, `fix`, `perf`, `revert`, `docs` and `refactor` appear in the changelog; the rest are hidden.
+Type the title for what the change contains: a `fix:` that also adds public API undersells the release.
+Use the package name as the scope when a change touches one package.
+
 ### Examples
 
 ```
@@ -76,7 +132,7 @@ test(memcache): add integration tests for mget
 chore: bump typescript to 5.6
 ```
 
-### Breaking Changes
+### Breaking changes
 
 Indicate breaking changes with a `!` after the type/scope, or with a `BREAKING CHANGE:` footer:
 
@@ -86,47 +142,29 @@ feat(core)!: change CacheManager constructor signature
 BREAKING CHANGE: The `layers` option is now required.
 ```
 
-## Development Workflow
+## Making changes
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/my-feature`)
-3. Make your changes and write tests
-4. Ensure all checks pass:
-   ```bash
-   pnpm build
-   pnpm test
-   pnpm lint
-   pnpm format:check
-   ```
-5. Commit using a conventional commit message
-6. Submit a pull request
+1. Create a feature branch from `main`.
+2. Make your changes, with tests for any new or changed behavior.
+3. Make sure `pnpm test`, `pnpm run lint` and `pnpm run format:check` pass.
+4. Update the documentation if the public API changes.
+5. Open a pull request. CI must pass (`ci-ok` is the required check, plus `pr-title`).
+
+## Dependencies
+
+- pnpm refuses packages published less than 7 days ago (`minimumReleaseAge`); Dependabot waits
+  the same 7 days before opening a PR.
+- Install scripts are denied by default. Allowing one means an `allowBuilds` entry in
+  `pnpm-workspace.yaml` with a reason.
+- Security advisories are scanned by OSV-Scanner and the scan blocks CI. Ignoring one needs a
+  per-advisory `[[IgnoredVulns]]` entry in `osv-scanner.toml` with an `ignoreUntil` date at most
+  90 days out and a reason.
 
 ## Releasing
 
-`pnpm release` runs [release-it](https://github.com/release-it/release-it), which derives the version bump and the `CHANGELOG.md` entry from the conventional commits since the last tag. Preview it without changing anything:
+Maintainers: see [RELEASING.md](./RELEASING.md). Releases are published by CI; nothing is
+published from a laptop.
 
-```bash
-npx release-it --dry-run
-```
+## License
 
-Running `pnpm release` for real publishes all six packages to npm as well as creating the release commit, tag and GitHub release (see #64), so always preview with `--dry-run` first and pass the increment explicitly (`pnpm release minor`).
-
-npm asks for a second factor on every publish. release-it runs the publish step without a terminal, so pnpm cannot prompt for it and the publish fails. Instead, release from your own terminal and publish separately:
-
-1. Build fresh bundles from the commit you are releasing (`pnpm build --force`). Nothing rebuilds them at publish time.
-2. Create the release commit, tag, push and GitHub release, with the publish step replaced by a no-op:
-
-   ```bash
-   GITHUB_TOKEN=$(gh auth token) pnpm release minor --ci \
-     --plugins.release-it-pnpm.publishCommand='echo "npm publish deferred"'
-   ```
-
-3. Publish from the same checkout, where pnpm can prompt for your second factor:
-
-   ```bash
-   pnpm -r publish --access public --no-git-checks --tag latest
-   ```
-
-   If it stops partway, run it again; pnpm skips versions that are already published. The registry can take a few minutes to show the new versions.
-
-The generated changelog only lists commit subjects. When a release changes observable behavior, add a "Behavior changes" section to its `CHANGELOG.md` entry and GitHub release afterwards, as was done for 0.4.0 and 0.6.0.
+By contributing, you agree that your contributions will be licensed under the project's license.

@@ -1,0 +1,56 @@
+.oxlintrc.json
+  s_3ba5b4e6c24bc7::t_77d74300ea906d 17-19
+  s_3ba5b4e6c24bc7::t_dfce1b348c1a56 69-84
+packages/core/src/base-cache-adapter.ts
+  s_3ba5b4e6c24bc7::t_07f0ce28a4a873 19,91,110
+packages/core/src/cache-manager.ts
+  s_3ba5b4e6c24bc7::t_9b98c18d76d647 195,223
+packages/core/src/event-emitter.ts
+  s_3ba5b4e6c24bc7::t_3db1e37de5bf33 59,76
+packages/core/src/memory-adapter.ts
+  s_3ba5b4e6c24bc7::t_d4ab59979c2aa7 71,76,91,148,153,159,164,174,186
+packages/core/src/types.ts
+  s_3ba5b4e6c24bc7::t_e3176696b59cb8 43
+packages/memcache/src/memcache-adapter.ts
+  s_3ba5b4e6c24bc7::t_c9f482940dedcc 90
+packages/memcache/tests/functional/connection-check.test.ts
+  s_3ba5b4e6c24bc7::t_2875425fff9dcd 1
+packages/nestjs/src/cached.decorator.ts
+  s_3ba5b4e6c24bc7::t_ff57782d808a4e 6,32,37-39,42,49
+packages/nestjs/src/ziggurat.module.ts
+  s_3ba5b4e6c24bc7::t_e15f3b94727f70 5-6,8,10,12,53
+packages/nestjs/tests/unit/cached-decorator.test.ts
+  s_3ba5b4e6c24bc7::t_c4bab8ab937466 110-113
+packages/nestjs/tests/unit/ziggurat-module.test.ts
+  s_3ba5b4e6c24bc7::t_492cf0eb882f37 30,105,130
+packages/redis/src/redis-adapter.ts
+  s_3ba5b4e6c24bc7::t_65a62e161b4159 70
+packages/redis/tests/functional/connection-check.test.ts
+  s_3ba5b4e6c24bc7::t_7243fe0afcd1d2 1
+packages/redis/tests/functional/multi-layer-real.test.ts
+  s_3ba5b4e6c24bc7::t_96b45816040cb6 1
+packages/redis/tests/unit/redis-adapter.test.ts
+  s_3ba5b4e6c24bc7::t_10e5cb99ebd6a4 200
+packages/sqlite/src/sqlite-adapter.ts
+  s_3ba5b4e6c24bc7::t_c2b16372f2ed87 169,175,198,215,220,225,231,250,258,304,328,352,362
+packages/sqlite/tests/functional/sqlite-real.test.ts
+  s_3ba5b4e6c24bc7::t_7a83bad9c1db8a 47-48,57
+scripts/smoke-test.mjs
+  s_3ba5b4e6c24bc7::t_54e2c171b9c996 53,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2551778e6399ba35397e4dab14825cb343cc6e22",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

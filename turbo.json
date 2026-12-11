@@ -10,7 +10,7 @@
     },
     "test:coverage": {
       "dependsOn": ["build"],
-      "outputs": ["coverage/**"]
+      "outputs": ["coverage/**", "test-report.junit.xml"]
     },
     "typecheck": {
       "dependsOn": ["^build"]

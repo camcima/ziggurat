@@ -3,10 +3,15 @@
   "version": "0.7.0",
   "description": "OpenTelemetry instrumentation for @ziggurat-cache/core multi-layer cache",
   "license": "MIT",
+  "author": "Carlos Cima",
   "repository": {
     "type": "git",
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/otel"
+  },
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/otel#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
   },
   "publishConfig": {
     "access": "public"
@@ -28,7 +33,8 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "keywords": [
     "cache",

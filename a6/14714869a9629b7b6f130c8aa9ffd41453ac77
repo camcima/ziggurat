@@ -1,0 +1,47 @@
+.gitignore
+  s_3ba5b4e6c24bc7::t_9c239cb65a0495 7,9
+codecov.yml
+  s_3ba5b4e6c24bc7::t_5cfad62d13d369 1-21
+packages/core/package.json
+  s_3ba5b4e6c24bc7::t_434db9225c0c7f 56
+packages/core/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_52ee6f68bada04 11-17
+packages/memcache/package.json
+  s_3ba5b4e6c24bc7::t_0de19161d3cbf5 53
+packages/memcache/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_becf98ab54d090 13-19
+packages/nestjs/package.json
+  s_3ba5b4e6c24bc7::t_bded1ce6bf5808 52
+packages/nestjs/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_439921a9e42fd3 11-17
+packages/otel/package.json
+  s_3ba5b4e6c24bc7::t_a6814ddeb9f5dc 55
+packages/otel/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_7f1db3fbe354b1 11-17
+packages/redis/package.json
+  s_3ba5b4e6c24bc7::t_bda1b54fbf94fb 52
+packages/redis/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_e237fc6e656b2d 12-18
+packages/sqlite/package.json
+  s_3ba5b4e6c24bc7::t_12fda4cbb91440 54
+packages/sqlite/vitest.config.ts
+  s_3ba5b4e6c24bc7::t_07f9d093a6273b 13-19
+turbo.json
+  s_3ba5b4e6c24bc7::t_ead4402df48d64 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a614714869a9629b7b6f130c8aa9ffd41453ac77",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

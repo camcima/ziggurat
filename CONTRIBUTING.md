@@ -97,9 +97,11 @@ with the reason in a comment. Format ignores go in `.prettierignore`.
 
 ziggurat also keeps the stricter rules it had under typescript-eslint `strictTypeChecked`: an
 override in `.oxlintrc.json` turns them on for `packages/`. The type-aware rules resolve the
-`@ziggurat-cache/*` workspace imports through each package's built `dist/`, so run
-`pnpm run build` (or `pnpm run lint`, which builds the dependencies first) before running
-`oxlint` on its own.
+`@ziggurat-cache/*` workspace imports through each package's built `dist/`. `pnpm run lint`
+builds the dependencies first, but running `oxlint` on its own and the pre-commit hook do not: in
+a fresh clone the hook fails with no-unsafe-* errors on "error typed" values until you run
+`pnpm run build` once. Rebuild after changing a package's exported types, too, or the packages
+that import it are linted against the old `dist/` types.
 
 ## Conventional Commits
 

@@ -1,0 +1,19 @@
+scripts/verify-pack.mjs
+  s_3ba5b4e6c24bc7::t_c8a1bc331f69da 3-5,157-190,227-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "80fd1e8016ca2849ebf5f1406d65cb1331665f1a",
+  "prompts": {},
+  "sessions": {
+    "s_3ba5b4e6c24bc7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "026b10e8-86f9-483c-a437-b1eb201e8c28",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

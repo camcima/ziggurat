@@ -254,6 +254,7 @@ jobs:
       matrix:
         include:
           - backend: redis
+            # Not tracked by Dependabot: bump these digests by hand (check quarterly).
             # redis:7.4.12
             service-image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
             service-port: 6379
@@ -262,6 +263,7 @@ jobs:
             env-value: redis://localhost:6379
             test-cmd: pnpm test:functional:redis
           - backend: memcache
+            # Not tracked by Dependabot: bump these digests by hand (check quarterly).
             # memcached:1.6.46
             service-image: memcached:1.6.46@sha256:bb8bea16b4cd536df6d0953ee213ab00efcc9a054b3119992a7f57ba13aa91ff
             service-port: 11211

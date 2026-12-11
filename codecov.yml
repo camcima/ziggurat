@@ -7,7 +7,8 @@ coverage:
         # Codecov's combined figure for main and for the migration PR (2026-12-10)
         # is 100%. It reads the per-package coverage-final.json files, in which
         # Codecov counts no partial branches, so it sits above Vitest's own
-        # branch numbers (the per-metric floors in each vitest.config.ts).
+        # branch numbers (the per-metric floors in each vitest.config.ts). Lower
+        # it to ~99 if it trips on branch-only gaps.
         target: 100%
     patch: false
 

@@ -11,8 +11,8 @@ npm install @ziggurat-cache/core @ziggurat-cache/otel @opentelemetry/api
 ## Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { instrumentCacheManager } from "@ziggurat-cache/otel";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { instrumentCacheManager } from '@ziggurat-cache/otel';
 
 const cache = new CacheManager({
   layers: [new MemoryAdapter()],
@@ -31,7 +31,7 @@ cleanup();
 
 ```ts
 instrumentCacheManager(cache, {
-  meterName: "my-app", // Custom OTel meter name (default: "ziggurat")
+  meterName: 'my-app', // Custom OTel meter name (default: "ziggurat")
 });
 ```
 
@@ -59,9 +59,9 @@ Every metric also carries a `cache.namespace` attribute when the instrumented `C
 ## Prometheus Example
 
 ```ts
-import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
-import { MeterProvider } from "@opentelemetry/sdk-metrics";
-import { metrics } from "@opentelemetry/api";
+import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
+import { MeterProvider } from '@opentelemetry/sdk-metrics';
+import { metrics } from '@opentelemetry/api';
 
 const exporter = new PrometheusExporter({ port: 9464 });
 const meterProvider = new MeterProvider({ readers: [exporter] });

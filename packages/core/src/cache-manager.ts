@@ -1,4 +1,4 @@
-import { TypedEventEmitter } from "./event-emitter.js";
+import { TypedEventEmitter } from './event-emitter.js';
 import type {
   CacheAdapter,
   CacheEntry,
@@ -8,8 +8,8 @@ import type {
   CacheSetEntry,
   StampedeConfig,
   TtlResult,
-} from "./types.js";
-import type { Listener } from "./event-emitter.js";
+} from './types.js';
+import type { Listener } from './event-emitter.js';
 
 /**
  * One wrap() in progress for a key. A mutation of the key marks it
@@ -27,7 +27,7 @@ export class CacheManager {
   private readonly stampedeConfig: Required<StampedeConfig>;
   private readonly syncBackfill: boolean;
   private readonly strictWrites: boolean;
-  private readonly wrapWrites: "await" | "background";
+  private readonly wrapWrites: 'await' | 'background';
   // Every wrap() in progress, per key — tracked with coalescing disabled too,
   // so mutations can fence all of them. With coalescing enabled a key has at
   // most one live (non-invalidated) operation, the one later callers join.
@@ -36,23 +36,20 @@ export class CacheManager {
 
   constructor(options: CacheManagerOptions) {
     if (options.layers.length === 0) {
-      throw new Error("CacheManager requires at least one layer");
+      throw new Error('CacheManager requires at least one layer');
     }
     this.layers = [...options.layers];
     this.namespace = options.namespace;
     this.syncBackfill = options.syncBackfill ?? false;
     this.strictWrites = options.strictWrites ?? false;
-    this.wrapWrites = options.wrapWrites ?? "await";
+    this.wrapWrites = options.wrapWrites ?? 'await';
     this.stampedeConfig = {
       coalesce: options.stampede?.coalesce ?? true,
     };
     this.events = options.events ?? new TypedEventEmitter<CacheEventMap>();
   }
 
-  on<K extends keyof CacheEventMap>(
-    event: K,
-    listener: Listener<CacheEventMap[K]>,
-  ): () => void {
+  on<K extends keyof CacheEventMap>(event: K, listener: Listener<CacheEventMap[K]>): () => void {
     return this.events.on(event, listener);
   }
 
@@ -72,9 +69,7 @@ export class CacheManager {
         await layer.dispose?.();
       }),
     );
-    const failures = results.filter(
-      (r): r is PromiseRejectedResult => r.status === "rejected",
-    );
+    const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failures.length > 0) {
       throw new AggregateError(
         failures.map((f) => f.reason as unknown),
@@ -83,10 +78,8 @@ export class CacheManager {
     }
   }
 
-  private static anyFulfilled(
-    results: readonly PromiseSettledResult<unknown>[],
-  ): boolean {
-    return results.some((r) => r.status === "fulfilled");
+  private static anyFulfilled(results: readonly PromiseSettledResult<unknown>[]): boolean {
+    return results.some((r) => r.status === 'fulfilled');
   }
 
   private namespacedKey(key: string): string {
@@ -118,18 +111,16 @@ export class CacheManager {
       remainingMs = Math.min(remainingMs, sourceMaxMs);
     }
     const layerDefaultMs = layer.ttlPolicy?.defaultTtlMs;
-    return layerDefaultMs === undefined
-      ? remainingMs
-      : Math.min(remainingMs, layerDefaultMs);
+    return layerDefaultMs === undefined ? remainingMs : Math.min(remainingMs, layerDefaultMs);
   }
 
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
     const nsKey = this.namespacedKey(key);
     const shouldEmit =
-      this.events.hasListeners("hit") ||
-      this.events.hasListeners("miss") ||
-      this.events.hasListeners("error") ||
-      this.events.hasListeners("backfill");
+      this.events.hasListeners('hit') ||
+      this.events.hasListeners('miss') ||
+      this.events.hasListeners('error') ||
+      this.events.hasListeners('backfill');
     const start = shouldEmit ? performance.now() : 0;
 
     for (let i = 0; i < this.layers.length; i++) {
@@ -138,10 +129,10 @@ export class CacheManager {
         entry = await this.layers[i].get<T>(nsKey);
       } catch (error) {
         if (shouldEmit) {
-          this.events.emit("error", {
+          this.events.emit('error', {
             key,
             namespace: this.namespace,
-            operation: "get",
+            operation: 'get',
             layerName: this.layers[i].name,
             layerIndex: i,
             error,
@@ -152,7 +143,7 @@ export class CacheManager {
 
       if (entry !== null) {
         if (shouldEmit) {
-          this.events.emit("hit", {
+          this.events.emit('hit', {
             key,
             namespace: this.namespace,
             layerName: this.layers[i].name,
@@ -172,10 +163,10 @@ export class CacheManager {
               ),
             ),
           ).then((results) => {
-            this.emitWriteErrors(results, key, "backfill");
+            this.emitWriteErrors(results, key, 'backfill');
           });
           if (shouldEmit) {
-            this.events.emit("backfill", {
+            this.events.emit('backfill', {
               key,
               namespace: this.namespace,
               sourceLayerName: this.layers[i].name,
@@ -192,7 +183,7 @@ export class CacheManager {
     }
 
     if (shouldEmit) {
-      this.events.emit("miss", {
+      this.events.emit('miss', {
         key,
         namespace: this.namespace,
         durationMs: performance.now() - start,
@@ -208,19 +199,18 @@ export class CacheManager {
     ttlMs?: number,
   ): Promise<PromiseSettledResult<void>[]> {
     const nsKey = this.namespacedKey(key);
-    const shouldEmit =
-      this.events.hasListeners("set") || this.events.hasListeners("error");
+    const shouldEmit = this.events.hasListeners('set') || this.events.hasListeners('error');
     const start = shouldEmit ? performance.now() : 0;
     const results = await Promise.allSettled(
       this.layers.map((layer) => layer.set(nsKey, value, ttlMs)),
     );
     if (shouldEmit) {
-      this.emitWriteErrors(results, key, "set");
+      this.emitWriteErrors(results, key, 'set');
     }
     // A write every layer rejected is reported only as `error` events, so
     // `set` counts (and the otel metrics built on them) track real writes.
     if (shouldEmit && CacheManager.anyFulfilled(results)) {
-      this.events.emit("set", {
+      this.events.emit('set', {
         key,
         namespace: this.namespace,
         ttlMs,
@@ -234,31 +224,28 @@ export class CacheManager {
   async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
     this.invalidateInFlight([key]);
     const results = await this.setLayers(key, value, ttlMs);
-    this.assertWritesSucceeded(results, "set");
+    this.assertWritesSucceeded(results, 'set');
   }
 
   async delete(key: string): Promise<void> {
     this.invalidateInFlight([key]);
     const nsKey = this.namespacedKey(key);
-    const shouldEmit =
-      this.events.hasListeners("delete") || this.events.hasListeners("error");
+    const shouldEmit = this.events.hasListeners('delete') || this.events.hasListeners('error');
     const start = shouldEmit ? performance.now() : 0;
 
-    const results = await Promise.allSettled(
-      this.layers.map((layer) => layer.delete(nsKey)),
-    );
+    const results = await Promise.allSettled(this.layers.map((layer) => layer.delete(nsKey)));
 
     if (shouldEmit) {
-      this.emitWriteErrors(results, key, "delete");
+      this.emitWriteErrors(results, key, 'delete');
     }
     if (shouldEmit && CacheManager.anyFulfilled(results)) {
-      this.events.emit("delete", {
+      this.events.emit('delete', {
         key,
         namespace: this.namespace,
         durationMs: performance.now() - start,
       });
     }
-    this.assertWritesSucceeded(results, "delete");
+    this.assertWritesSucceeded(results, 'delete');
   }
 
   /**
@@ -271,18 +258,14 @@ export class CacheManager {
    * rather than starting its own lookup. A set/delete/mset/mdel of the key
    * detaches in-progress operations, which then skip their cache write.
    */
-  async wrap<T>(
-    key: string,
-    factory: () => Promise<T>,
-    ttlMs?: number,
-  ): Promise<T> {
+  async wrap<T>(key: string, factory: () => Promise<T>, ttlMs?: number): Promise<T> {
     const ops = this.inFlightWraps.get(key);
     if (this.stampedeConfig.coalesce && ops !== undefined) {
       // At most one live operation per key while coalescing; invalidated ones
       // were removed from the map by invalidateInFlight().
       const [joined] = ops;
-      if (this.events.hasListeners("wrap:coalesce")) {
-        this.events.emit("wrap:coalesce", {
+      if (this.events.hasListeners('wrap:coalesce')) {
+        this.events.emit('wrap:coalesce', {
           key,
           namespace: this.namespace,
         });
@@ -323,14 +306,13 @@ export class CacheManager {
     op: WrapOperation,
   ): Promise<T> {
     const shouldEmit =
-      this.events.hasListeners("wrap:hit") ||
-      this.events.hasListeners("wrap:miss");
+      this.events.hasListeners('wrap:hit') || this.events.hasListeners('wrap:miss');
     const start = shouldEmit ? performance.now() : 0;
 
     const cachedEntry = await this.get<T>(key);
     if (cachedEntry !== null) {
       if (shouldEmit) {
-        this.events.emit("wrap:hit", {
+        this.events.emit('wrap:hit', {
           key,
           namespace: this.namespace,
           durationMs: performance.now() - start,
@@ -346,7 +328,7 @@ export class CacheManager {
       const writes = this.setLayers(key, value, ttlMs);
       // setLayers() collects results with allSettled and never rejects, so
       // the backgrounded promise cannot surface as an unhandled rejection.
-      if (this.wrapWrites === "await") {
+      if (this.wrapWrites === 'await') {
         await writes;
       } else {
         void writes;
@@ -355,7 +337,7 @@ export class CacheManager {
     // Emitted once the caller's wait is over, so durationMs is the latency
     // the caller saw — including awaited writes, excluding background ones.
     if (shouldEmit) {
-      this.events.emit("wrap:miss", {
+      this.events.emit('wrap:miss', {
         key,
         namespace: this.namespace,
         durationMs: performance.now() - start,
@@ -373,9 +355,9 @@ export class CacheManager {
     if (keys.length === 0) return new Map();
 
     const shouldEmit =
-      this.events.hasListeners("mget") ||
-      this.events.hasListeners("error") ||
-      this.events.hasListeners("backfill");
+      this.events.hasListeners('mget') ||
+      this.events.hasListeners('error') ||
+      this.events.hasListeners('backfill');
     const start = shouldEmit ? performance.now() : 0;
 
     // Deduplicate first: the result Map collapses repeated keys anyway, so
@@ -394,10 +376,10 @@ export class CacheManager {
         layerResult = await this.layers[i].mget<T>([...remaining]);
       } catch (error) {
         if (shouldEmit) {
-          this.events.emit("error", {
-            key: uniqueKeys.join(","),
+          this.events.emit('error', {
+            key: uniqueKeys.join(','),
             namespace: this.namespace,
-            operation: "mget",
+            operation: 'mget',
             layerName: this.layers[i].name,
             layerIndex: i,
             error,
@@ -433,22 +415,18 @@ export class CacheManager {
               foundInThisLayer.map(({ nsKey, entry }) => ({
                 key: nsKey,
                 value: entry.value,
-                ttlMs: this.backfillTtlMs(
-                  layer,
-                  entry.expiresAt,
-                  this.layers[i],
-                ),
+                ttlMs: this.backfillTtlMs(layer, entry.expiresAt, this.layers[i]),
               })),
             ),
           ),
         ).then((results) => {
-          this.emitWriteErrors(results, backfillKeys.join(","), "backfill");
+          this.emitWriteErrors(results, backfillKeys.join(','), 'backfill');
         });
         if (shouldEmit) {
           for (const { nsKey } of foundInThisLayer) {
             const originalKey = keyMap.get(nsKey);
             if (originalKey !== undefined) {
-              this.events.emit("backfill", {
+              this.events.emit('backfill', {
                 key: originalKey,
                 namespace: this.namespace,
                 sourceLayerName: this.layers[i].name,
@@ -464,8 +442,8 @@ export class CacheManager {
       }
     }
 
-    if (shouldEmit && this.events.hasListeners("mget")) {
-      this.events.emit("mget", {
+    if (shouldEmit && this.events.hasListeners('mget')) {
+      this.events.emit('mget', {
         keys: uniqueKeys,
         namespace: this.namespace,
         hitCount: result.size,
@@ -480,8 +458,7 @@ export class CacheManager {
   async mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void> {
     if (entries.length === 0) return;
     this.invalidateInFlight(entries.map((e) => e.key));
-    const shouldEmit =
-      this.events.hasListeners("mset") || this.events.hasListeners("error");
+    const shouldEmit = this.events.hasListeners('mset') || this.events.hasListeners('error');
     const start = shouldEmit ? performance.now() : 0;
 
     const nsEntries = entries.map((e) => ({
@@ -489,50 +466,41 @@ export class CacheManager {
       value: e.value,
       ttlMs: e.ttlMs,
     }));
-    const results = await Promise.allSettled(
-      this.layers.map((layer) => layer.mset(nsEntries)),
-    );
+    const results = await Promise.allSettled(this.layers.map((layer) => layer.mset(nsEntries)));
 
     if (shouldEmit) {
-      this.emitWriteErrors(
-        results,
-        entries.map((e) => e.key).join(","),
-        "mset",
-      );
+      this.emitWriteErrors(results, entries.map((e) => e.key).join(','), 'mset');
     }
     if (shouldEmit && CacheManager.anyFulfilled(results)) {
-      this.events.emit("mset", {
+      this.events.emit('mset', {
         keyCount: entries.length,
         namespace: this.namespace,
         durationMs: performance.now() - start,
       });
     }
-    this.assertWritesSucceeded(results, "mset");
+    this.assertWritesSucceeded(results, 'mset');
   }
 
   async mdel(keys: readonly string[]): Promise<void> {
     if (keys.length === 0) return;
     this.invalidateInFlight(keys);
-    const shouldEmit =
-      this.events.hasListeners("mdel") || this.events.hasListeners("error");
+    const shouldEmit = this.events.hasListeners('mdel') || this.events.hasListeners('error');
     const start = shouldEmit ? performance.now() : 0;
 
     const nsKeys = keys.map((k) => this.namespacedKey(k));
-    const results = await Promise.allSettled(
-      this.layers.map((layer) => layer.mdel(nsKeys)),
-    );
+    const results = await Promise.allSettled(this.layers.map((layer) => layer.mdel(nsKeys)));
 
     if (shouldEmit) {
-      this.emitWriteErrors(results, keys.join(","), "mdel");
+      this.emitWriteErrors(results, keys.join(','), 'mdel');
     }
     if (shouldEmit && CacheManager.anyFulfilled(results)) {
-      this.events.emit("mdel", {
+      this.events.emit('mdel', {
         keyCount: keys.length,
         namespace: this.namespace,
         durationMs: performance.now() - start,
       });
     }
-    this.assertWritesSucceeded(results, "mdel");
+    this.assertWritesSucceeded(results, 'mdel');
   }
 
   async getTtl(key: string): Promise<TtlResult> {
@@ -542,11 +510,11 @@ export class CacheManager {
       try {
         ttlResult = await this.layers[i].getTtl(nsKey);
       } catch (error) {
-        if (this.events.hasListeners("error")) {
-          this.events.emit("error", {
+        if (this.events.hasListeners('error')) {
+          this.events.emit('error', {
             key,
             namespace: this.namespace,
-            operation: "getTtl",
+            operation: 'getTtl',
             layerName: this.layers[i].name,
             layerIndex: i,
             error,
@@ -554,11 +522,11 @@ export class CacheManager {
         }
         continue;
       }
-      if (ttlResult.kind !== "missing") {
+      if (ttlResult.kind !== 'missing') {
         return ttlResult;
       }
     }
-    return { kind: "missing" };
+    return { kind: 'missing' };
   }
 
   /**
@@ -578,13 +546,13 @@ export class CacheManager {
   private emitWriteErrors(
     results: PromiseSettledResult<void>[],
     key: string,
-    operation: CacheErrorEvent["operation"],
+    operation: CacheErrorEvent['operation'],
   ): void {
-    if (!this.events.hasListeners("error")) return;
+    if (!this.events.hasListeners('error')) return;
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
-      if (r.status === "rejected") {
-        this.events.emit("error", {
+      if (r.status === 'rejected') {
+        this.events.emit('error', {
           key,
           namespace: this.namespace,
           operation,
@@ -601,12 +569,10 @@ export class CacheManager {
   // which is a no-op when there are no listeners.
   private assertWritesSucceeded(
     results: PromiseSettledResult<void>[],
-    operation: CacheErrorEvent["operation"],
+    operation: CacheErrorEvent['operation'],
   ): void {
     if (!this.strictWrites || results.length === 0) return;
-    const failures = results.filter(
-      (r): r is PromiseRejectedResult => r.status === "rejected",
-    );
+    const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failures.length === results.length) {
       throw new AggregateError(
         failures.map((f) => f.reason as unknown),
@@ -621,11 +587,11 @@ export class CacheManager {
       try {
         if (await this.layers[i].has(nsKey)) return true;
       } catch (error) {
-        if (this.events.hasListeners("error")) {
-          this.events.emit("error", {
+        if (this.events.hasListeners('error')) {
+          this.events.emit('error', {
             key,
             namespace: this.namespace,
-            operation: "has",
+            operation: 'has',
             layerName: this.layers[i].name,
             layerIndex: i,
             error,

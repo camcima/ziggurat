@@ -2,6 +2,17 @@
   "name": "@ziggurat-cache/memcache",
   "version": "0.7.0",
   "description": "Memcached adapter for @ziggurat-cache/core multi-layer cache",
+  "keywords": [
+    "cache",
+    "cache-adapter",
+    "layered-cache",
+    "memcache",
+    "memcached"
+  ],
+  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/memcache#readme",
+  "bugs": {
+    "url": "https://github.com/camcima/ziggurat/issues"
+  },
   "license": "MIT",
   "author": "Carlos Cima",
   "repository": {
@@ -9,17 +20,11 @@
     "url": "https://github.com/camcima/ziggurat.git",
     "directory": "packages/memcache"
   },
-  "homepage": "https://github.com/camcima/ziggurat/tree/main/packages/memcache#readme",
-  "bugs": {
-    "url": "https://github.com/camcima/ziggurat/issues"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -36,17 +41,9 @@
     },
     "./package.json": "./package.json"
   },
-  "keywords": [
-    "cache",
-    "memcache",
-    "memcached",
-    "layered-cache",
-    "cache-adapter"
-  ],
-  "files": [
-    "dist",
-    "README.md"
-  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
@@ -58,13 +55,16 @@
   "dependencies": {
     "@ziggurat-cache/core": "workspace:^"
   },
-  "peerDependencies": {
-    "memjs": "^1.3.0"
-  },
   "devDependencies": {
     "memjs": "^1.3.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "peerDependencies": {
+    "memjs": "^1.3.0"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

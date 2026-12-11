@@ -6,7 +6,7 @@
  * ziggurat itself writes contains one; dropping it loses nothing.
  */
 function dropProtoKeys(key: string, value: unknown): unknown {
-  return key === "__proto__" ? undefined : value;
+  return key === '__proto__' ? undefined : value;
 }
 
 /**
@@ -20,7 +20,7 @@ export function parseCachedJson(raw: string): unknown {
   // The reviver costs a call per key, so only pay it when the payload could
   // spell the key: literally, or through a \u escape (JSON.stringify only
   // emits those for control characters and lone surrogates).
-  return raw.includes("__proto__") || raw.includes("\\u")
+  return raw.includes('__proto__') || raw.includes('\\u')
     ? JSON.parse(raw, dropProtoKeys)
     : JSON.parse(raw);
 }

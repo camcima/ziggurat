@@ -1,7 +1,7 @@
-import NodeCache from "node-cache";
-import type { CacheEntry, MemoryAdapterOptions, TtlResult } from "./types.js";
-import { BaseCacheAdapter } from "./base-cache-adapter.js";
-import { parseCachedJson } from "./parse-cached-json.js";
+import NodeCache from 'node-cache';
+import type { CacheEntry, MemoryAdapterOptions, TtlResult } from './types.js';
+import { BaseCacheAdapter } from './base-cache-adapter.js';
+import { parseCachedJson } from './parse-cached-json.js';
 
 /**
  * JSON.stringify is declared as returning string, but returns undefined for
@@ -18,16 +18,16 @@ function stringifyOrUndefined(value: unknown): string | undefined {
  * through Object.prototype, and its getTtl() treats "" as invalid. Prefixing
  * every key makes each stored name a non-empty own property.
  */
-const KEY_PREFIX = "k:";
+const KEY_PREFIX = 'k:';
 
 function storeKey(key: string): string {
   return KEY_PREFIX + key;
 }
 
 export class MemoryAdapter extends BaseCacheAdapter {
-  readonly name = "memory";
+  readonly name = 'memory';
   private readonly cache: NodeCache;
-  private readonly serialization: "reference" | "json";
+  private readonly serialization: 'reference' | 'json';
   private readonly maxKeys?: number;
   /**
    * Lower bound on the earliest expiry of any stored entry (Infinity when no
@@ -42,9 +42,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
       options.maxKeys !== undefined &&
       (!Number.isInteger(options.maxKeys) || options.maxKeys < 1)
     ) {
-      throw new Error(
-        `maxKeys must be a positive integer (received ${String(options.maxKeys)}).`,
-      );
+      throw new Error(`maxKeys must be a positive integer (received ${String(options.maxKeys)}).`);
     }
     if (
       options.checkPeriodMs !== undefined &&
@@ -54,12 +52,11 @@ export class MemoryAdapter extends BaseCacheAdapter {
         `checkPeriodMs must be a finite, non-negative number of milliseconds (received ${String(options.checkPeriodMs)}).`,
       );
     }
-    this.serialization = options.serialization ?? "reference";
+    this.serialization = options.serialization ?? 'reference';
     this.maxKeys = options.maxKeys;
     this.cache = new NodeCache({
       stdTTL: 0,
-      checkperiod:
-        options.checkPeriodMs !== undefined ? options.checkPeriodMs / 1000 : 0,
+      checkperiod: options.checkPeriodMs !== undefined ? options.checkPeriodMs / 1000 : 0,
       useClones: false,
       maxKeys: options.maxKeys ?? -1,
     });
@@ -83,9 +80,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     if (raw === undefined) return null;
 
     const value =
-      this.serialization === "json"
-        ? (parseCachedJson(raw as string) as T)
-        : (raw as T);
+      this.serialization === 'json' ? (parseCachedJson(raw as string) as T) : (raw as T);
     const ttl = this.cache.getTtl(k);
     return {
       value,
@@ -105,7 +100,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
       return;
     }
     let stored: unknown = value;
-    if (this.serialization === "json") {
+    if (this.serialization === 'json') {
       // Functions and symbols serialize to undefined — skip those writes so
       // has()/keys() stay consistent with get() reporting a miss.
       const serialized = stringifyOrUndefined(value);
@@ -118,10 +113,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     if (this.maxKeys !== undefined) {
       if (this.cache.has(k)) {
         this.cache.del(k);
-      } else if (
-        this.cache.getStats().keys >= this.maxKeys &&
-        Date.now() >= this.nextExpiryAt
-      ) {
+      } else if (this.cache.getStats().keys >= this.maxKeys && Date.now() >= this.nextExpiryAt) {
         // node-cache counts expired-but-unread entries against maxKeys and
         // only reclaims one when that exact key is read, so without a sweep
         // a cap filled by short-lived keys would reject every new key until
@@ -133,10 +125,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     }
     if (effectiveTtl !== undefined) {
       this.cache.set(k, stored, effectiveTtl / 1000);
-      this.nextExpiryAt = Math.min(
-        this.nextExpiryAt,
-        Date.now() + effectiveTtl,
-      );
+      this.nextExpiryAt = Math.min(this.nextExpiryAt, Date.now() + effectiveTtl);
     } else {
       this.cache.set(k, stored, 0);
     }
@@ -175,11 +164,11 @@ export class MemoryAdapter extends BaseCacheAdapter {
   // eslint-disable-next-line @typescript-eslint/require-await
   async getTtl(key: string): Promise<TtlResult> {
     const k = storeKey(key);
-    if (!this.cache.has(k)) return { kind: "missing" };
+    if (!this.cache.has(k)) return { kind: 'missing' };
     const ttl = this.cache.getTtl(k);
-    if (ttl === undefined) return { kind: "missing" };
-    if (ttl === 0) return { kind: "permanent" };
-    return { kind: "expiring", ttlMs: Math.max(0, ttl - Date.now()) };
+    if (ttl === undefined) return { kind: 'missing' };
+    if (ttl === 0) return { kind: 'permanent' };
+    return { kind: 'expiring', ttlMs: Math.max(0, ttl - Date.now()) };
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await

@@ -6,4 +6,4 @@
  * registers globally, so sharing that value would make injection order decide
  * which manager a consumer receives.
  */
-export const CACHE_MANAGER = "ZIGGURAT_CACHE_MANAGER";
+export const CACHE_MANAGER = 'ZIGGURAT_CACHE_MANAGER';

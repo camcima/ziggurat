@@ -7,8 +7,8 @@ Ziggurat's adapter interface is intentionally minimal. Any storage backend — a
 The full `CacheAdapter` interface has twelve members (`has`, `getTtl`, `keys`, `mget`, `mset`, `mdel`, `flushAll`, and a `ttlPolicy` accessor on top of the four core methods). `BaseCacheAdapter` implements all of them in terms of four, so that is what you extend:
 
 ```ts
-import { BaseCacheAdapter } from "@ziggurat-cache/core";
-import type { CacheEntry } from "@ziggurat-cache/core";
+import { BaseCacheAdapter } from '@ziggurat-cache/core';
+import type { CacheEntry } from '@ziggurat-cache/core';
 
 // You implement these four; BaseCacheAdapter derives the rest.
 abstract class BaseCacheAdapter {
@@ -34,16 +34,16 @@ Implementing the bare `CacheAdapter` interface directly is supported, but then a
 Here's a complete example of a SQLite adapter:
 
 ```ts
-import { BaseCacheAdapter } from "@ziggurat-cache/core";
-import type { AdapterTtlOptions, CacheEntry } from "@ziggurat-cache/core";
-import Database from "better-sqlite3";
+import { BaseCacheAdapter } from '@ziggurat-cache/core';
+import type { AdapterTtlOptions, CacheEntry } from '@ziggurat-cache/core';
+import Database from 'better-sqlite3';
 
 export interface SqliteAdapterOptions extends AdapterTtlOptions {
   filePath: string;
 }
 
 export class SqliteAdapter extends BaseCacheAdapter {
-  readonly name = "sqlite";
+  readonly name = 'sqlite';
   private db: Database.Database;
 
   constructor(options: SqliteAdapterOptions) {
@@ -60,15 +60,15 @@ export class SqliteAdapter extends BaseCacheAdapter {
   }
 
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
-    const row = this.db
-      .prepare("SELECT value, expires_at FROM cache WHERE key = ?")
-      .get(key) as { value: string; expires_at: number | null } | undefined;
+    const row = this.db.prepare('SELECT value, expires_at FROM cache WHERE key = ?').get(key) as
+      | { value: string; expires_at: number | null }
+      | undefined;
 
     if (!row) return null;
 
     // Check expiration
     if (row.expires_at !== null && Date.now() >= row.expires_at) {
-      this.db.prepare("DELETE FROM cache WHERE key = ?").run(key);
+      this.db.prepare('DELETE FROM cache WHERE key = ?').run(key);
       return null;
     }
 
@@ -88,21 +88,18 @@ export class SqliteAdapter extends BaseCacheAdapter {
     if (effectiveTtl !== undefined && effectiveTtl <= 0) {
       return this.delete(key);
     }
-    const expiresAt =
-      effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
+    const expiresAt = effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     this.db
-      .prepare(
-        "INSERT OR REPLACE INTO cache (key, value, expires_at) VALUES (?, ?, ?)",
-      )
+      .prepare('INSERT OR REPLACE INTO cache (key, value, expires_at) VALUES (?, ?, ?)')
       .run(key, JSON.stringify(value), expiresAt);
   }
 
   async delete(key: string): Promise<void> {
-    this.db.prepare("DELETE FROM cache WHERE key = ?").run(key);
+    this.db.prepare('DELETE FROM cache WHERE key = ?').run(key);
   }
 
   async clear(): Promise<void> {
-    this.db.exec("DELETE FROM cache");
+    this.db.exec('DELETE FROM cache');
   }
 }
 ```
@@ -167,13 +164,13 @@ If your adapter starts timers or opens its own connections, override `dispose()`
 Once implemented, use it like any built-in adapter:
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { SqliteAdapter } from "./sqlite-adapter";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { SqliteAdapter } from './sqlite-adapter';
 
 const cache = new CacheManager({
   layers: [
     new MemoryAdapter(), // L1: fast
-    new SqliteAdapter("./cache.db"), // L2: persistent
+    new SqliteAdapter('./cache.db'), // L2: persistent
   ],
 });
 ```

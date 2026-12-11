@@ -1,4 +1,4 @@
-declare module "memjs" {
+declare module 'memjs' {
   export interface GetResult {
     value: Buffer | null;
     flags: Buffer | null;

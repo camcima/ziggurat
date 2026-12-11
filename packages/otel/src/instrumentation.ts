@@ -1,10 +1,5 @@
-import {
-  metrics,
-  type Attributes,
-  type Meter,
-  type MeterProvider,
-} from "@opentelemetry/api";
-import type { CacheManager } from "@ziggurat-cache/core";
+import { metrics, type Attributes, type Meter, type MeterProvider } from '@opentelemetry/api';
+import type { CacheManager } from '@ziggurat-cache/core';
 
 export interface InstrumentationOptions {
   meterName?: string;
@@ -15,13 +10,8 @@ export interface InstrumentationOptions {
  * managers over the same meter stay distinguishable. Omitted entirely when
  * the manager has no namespace, rather than recorded as an empty string.
  */
-function withNamespace(
-  namespace: string | undefined,
-  attributes: Attributes = {},
-): Attributes {
-  return namespace === undefined
-    ? attributes
-    : { ...attributes, "cache.namespace": namespace };
+function withNamespace(namespace: string | undefined, attributes: Attributes = {}): Attributes {
+  return namespace === undefined ? attributes : { ...attributes, 'cache.namespace': namespace };
 }
 
 /**
@@ -30,55 +20,49 @@ function withNamespace(
  * lets instrumentCacheManager() run before the SDK starts.
  */
 function createInstruments(meter: Meter) {
-  const hitCounter = meter.createCounter("ziggurat.cache.hit", {
-    description: "Number of cache hits",
+  const hitCounter = meter.createCounter('ziggurat.cache.hit', {
+    description: 'Number of cache hits',
   });
-  const missCounter = meter.createCounter("ziggurat.cache.miss", {
-    description: "Number of cache misses",
+  const missCounter = meter.createCounter('ziggurat.cache.miss', {
+    description: 'Number of cache misses',
   });
-  const setCounter = meter.createCounter("ziggurat.cache.set", {
-    description: "Number of cache set operations",
+  const setCounter = meter.createCounter('ziggurat.cache.set', {
+    description: 'Number of cache set operations',
   });
-  const deleteCounter = meter.createCounter("ziggurat.cache.delete", {
-    description: "Number of cache delete operations",
+  const deleteCounter = meter.createCounter('ziggurat.cache.delete', {
+    description: 'Number of cache delete operations',
   });
-  const errorCounter = meter.createCounter("ziggurat.cache.error", {
-    description: "Number of cache layer errors",
+  const errorCounter = meter.createCounter('ziggurat.cache.error', {
+    description: 'Number of cache layer errors',
   });
-  const backfillCounter = meter.createCounter("ziggurat.cache.backfill", {
-    description: "Number of cache backfill events",
+  const backfillCounter = meter.createCounter('ziggurat.cache.backfill', {
+    description: 'Number of cache backfill events',
   });
-  const wrapHitCounter = meter.createCounter("ziggurat.cache.wrap.hit", {
-    description: "Number of wrap cache hits",
+  const wrapHitCounter = meter.createCounter('ziggurat.cache.wrap.hit', {
+    description: 'Number of wrap cache hits',
   });
-  const wrapMissCounter = meter.createCounter("ziggurat.cache.wrap.miss", {
-    description: "Number of wrap cache misses (factory called)",
+  const wrapMissCounter = meter.createCounter('ziggurat.cache.wrap.miss', {
+    description: 'Number of wrap cache misses (factory called)',
   });
-  const wrapCoalesceCounter = meter.createCounter(
-    "ziggurat.cache.wrap.coalesce",
-    {
-      description: "Number of coalesced wrap requests (stampede prevention)",
-    },
-  );
-  const durationHistogram = meter.createHistogram("ziggurat.cache.duration", {
-    description: "Duration of cache operations in milliseconds",
-    unit: "ms",
+  const wrapCoalesceCounter = meter.createCounter('ziggurat.cache.wrap.coalesce', {
+    description: 'Number of coalesced wrap requests (stampede prevention)',
   });
-  const factoryDurationHistogram = meter.createHistogram(
-    "ziggurat.cache.wrap.factory_duration",
-    {
-      description: "Duration of wrap factory calls in milliseconds",
-      unit: "ms",
-    },
-  );
-  const mgetCounter = meter.createCounter("ziggurat.cache.mget", {
-    description: "Number of cache mget operations",
+  const durationHistogram = meter.createHistogram('ziggurat.cache.duration', {
+    description: 'Duration of cache operations in milliseconds',
+    unit: 'ms',
   });
-  const msetCounter = meter.createCounter("ziggurat.cache.mset", {
-    description: "Number of cache mset operations",
+  const factoryDurationHistogram = meter.createHistogram('ziggurat.cache.wrap.factory_duration', {
+    description: 'Duration of wrap factory calls in milliseconds',
+    unit: 'ms',
   });
-  const mdelCounter = meter.createCounter("ziggurat.cache.mdel", {
-    description: "Number of cache mdel operations",
+  const mgetCounter = meter.createCounter('ziggurat.cache.mget', {
+    description: 'Number of cache mget operations',
+  });
+  const msetCounter = meter.createCounter('ziggurat.cache.mset', {
+    description: 'Number of cache mset operations',
+  });
+  const mdelCounter = meter.createCounter('ziggurat.cache.mdel', {
+    description: 'Number of cache mdel operations',
   });
 
   return {
@@ -103,7 +87,7 @@ export function instrumentCacheManager(
   cacheManager: CacheManager,
   options?: InstrumentationOptions,
 ): () => void {
-  const meterName = options?.meterName ?? "ziggurat";
+  const meterName = options?.meterName ?? 'ziggurat';
   let provider: MeterProvider | undefined;
   let instruments: ReturnType<typeof createInstruments> | undefined;
   /** The instruments for the currently registered global MeterProvider. */
@@ -119,10 +103,10 @@ export function instrumentCacheManager(
   const unsubscribers: Array<() => void> = [];
 
   unsubscribers.push(
-    cacheManager.on("hit", (e) => {
+    cacheManager.on('hit', (e) => {
       const attributes = withNamespace(e.namespace, {
-        "cache.layer": e.layerName,
-        "cache.operation": "get",
+        'cache.layer': e.layerName,
+        'cache.operation': 'get',
       });
       current().hitCounter.add(1, attributes);
       current().durationHistogram.record(e.durationMs, attributes);
@@ -130,9 +114,9 @@ export function instrumentCacheManager(
   );
 
   unsubscribers.push(
-    cacheManager.on("miss", (e) => {
+    cacheManager.on('miss', (e) => {
       const attributes = withNamespace(e.namespace, {
-        "cache.operation": "get",
+        'cache.operation': 'get',
       });
       current().missCounter.add(1, attributes);
       current().durationHistogram.record(e.durationMs, attributes);
@@ -140,82 +124,79 @@ export function instrumentCacheManager(
   );
 
   unsubscribers.push(
-    cacheManager.on("set", (e) => {
+    cacheManager.on('set', (e) => {
       current().setCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "set" }),
+        withNamespace(e.namespace, { 'cache.operation': 'set' }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("delete", (e) => {
+    cacheManager.on('delete', (e) => {
       current().deleteCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "delete" }),
+        withNamespace(e.namespace, { 'cache.operation': 'delete' }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("error", (e) => {
+    cacheManager.on('error', (e) => {
       current().errorCounter.add(
         1,
         withNamespace(e.namespace, {
-          "cache.layer": e.layerName,
-          "cache.operation": e.operation,
+          'cache.layer': e.layerName,
+          'cache.operation': e.operation,
         }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("backfill", (e) => {
+    cacheManager.on('backfill', (e) => {
       current().backfillCounter.add(
         1,
         withNamespace(e.namespace, {
-          "cache.source_layer": e.sourceLayerName,
+          'cache.source_layer': e.sourceLayerName,
         }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("wrap:hit", (e) => {
+    cacheManager.on('wrap:hit', (e) => {
       current().wrapHitCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "wrap" }),
+        withNamespace(e.namespace, { 'cache.operation': 'wrap' }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("wrap:miss", (e) => {
+    cacheManager.on('wrap:miss', (e) => {
       current().wrapMissCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "wrap" }),
+        withNamespace(e.namespace, { 'cache.operation': 'wrap' }),
       );
-      current().factoryDurationHistogram.record(
-        e.factoryDurationMs,
-        withNamespace(e.namespace),
-      );
+      current().factoryDurationHistogram.record(e.factoryDurationMs, withNamespace(e.namespace));
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("wrap:coalesce", (e) => {
+    cacheManager.on('wrap:coalesce', (e) => {
       current().wrapCoalesceCounter.add(1, withNamespace(e.namespace));
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("mget", (e) => {
+    cacheManager.on('mget', (e) => {
       const attributes = withNamespace(e.namespace, {
-        "cache.operation": "mget",
+        'cache.operation': 'mget',
       });
       current().mgetCounter.add(1, withNamespace(e.namespace));
       if (e.hitCount > 0) {
@@ -229,21 +210,21 @@ export function instrumentCacheManager(
   );
 
   unsubscribers.push(
-    cacheManager.on("mset", (e) => {
+    cacheManager.on('mset', (e) => {
       current().msetCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "mset" }),
+        withNamespace(e.namespace, { 'cache.operation': 'mset' }),
       );
     }),
   );
 
   unsubscribers.push(
-    cacheManager.on("mdel", (e) => {
+    cacheManager.on('mdel', (e) => {
       current().mdelCounter.add(1, withNamespace(e.namespace));
       current().durationHistogram.record(
         e.durationMs,
-        withNamespace(e.namespace, { "cache.operation": "mdel" }),
+        withNamespace(e.namespace, { 'cache.operation': 'mdel' }),
       );
     }),
   );

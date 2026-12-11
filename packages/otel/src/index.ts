@@ -1,4 +1,1 @@
-export {
-  instrumentCacheManager,
-  type InstrumentationOptions,
-} from "./instrumentation.js";
+export { instrumentCacheManager, type InstrumentationOptions } from './instrumentation.js';

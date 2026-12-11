@@ -11,9 +11,9 @@ npm install @ziggurat-cache/core @ziggurat-cache/redis ioredis
 ## Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 const cache = new CacheManager({
   layers: [

@@ -21,19 +21,16 @@ interface Registration {
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
-    typeof value === "object" &&
+    typeof value === 'object' &&
     value !== null &&
-    typeof (value as { then?: unknown }).then === "function"
+    typeof (value as { then?: unknown }).then === 'function'
   );
 }
 
 export class TypedEventEmitter<TEventMap extends Record<string, unknown>> {
   private listeners = new Map<keyof TEventMap, Set<Registration>>();
 
-  on<K extends keyof TEventMap>(
-    event: K,
-    listener: Listener<TEventMap[K]>,
-  ): () => void {
+  on<K extends keyof TEventMap>(event: K, listener: Listener<TEventMap[K]>): () => void {
     const registration: Registration = { listener };
     let set = this.listeners.get(event);
     if (set === undefined) {

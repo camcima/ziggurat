@@ -1,11 +1,6 @@
-import type {
-  AdapterTtlOptions,
-  CacheEntry,
-  CacheSetEntry,
-  TtlResult,
-} from "@ziggurat-cache/core";
-import { BaseCacheAdapter, parseCachedJson } from "@ziggurat-cache/core";
-import type Database from "better-sqlite3";
+import type { AdapterTtlOptions, CacheEntry, CacheSetEntry, TtlResult } from '@ziggurat-cache/core';
+import { BaseCacheAdapter, parseCachedJson } from '@ziggurat-cache/core';
+import type Database from 'better-sqlite3';
 
 // Max keys per IN(...) chunk. SQLite caps bound params at 999 (older
 // builds) / 32766 (modern). mget binds batch.length + 2 (namespace, now);
@@ -66,7 +61,7 @@ export interface SQLiteAdapterOptions extends AdapterTtlOptions {
 }
 
 export class SQLiteAdapter extends BaseCacheAdapter {
-  readonly name = "sqlite";
+  readonly name = 'sqlite';
   private readonly db: Database.Database;
   private readonly tableName: string;
   private readonly namespace: string;
@@ -97,20 +92,18 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   constructor(options: SQLiteAdapterOptions) {
     super(options);
     this.db = options.db;
-    this.tableName = options.tableName ?? "ziggurat_cache";
+    this.tableName = options.tableName ?? 'ziggurat_cache';
     SQLiteAdapter.validateTableName(this.tableName);
-    this.namespace = options.namespace ?? "";
+    this.namespace = options.namespace ?? '';
 
     // Enable WAL mode for better concurrent read performance
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("synchronous = NORMAL");
+    this.db.pragma('journal_mode = WAL');
+    this.db.pragma('synchronous = NORMAL');
     // Without this a write that collides with another connection's write
     // throws SQLITE_BUSY immediately instead of waiting its turn.
     const busyTimeoutMs = options.busyTimeoutMs ?? 5000;
     if (!Number.isFinite(busyTimeoutMs) || busyTimeoutMs < 0) {
-      throw new Error(
-        `busyTimeoutMs must be a finite number >= 0, got ${String(busyTimeoutMs)}`,
-      );
+      throw new Error(`busyTimeoutMs must be a finite number >= 0, got ${String(busyTimeoutMs)}`);
     }
     this.db.pragma(`busy_timeout = ${String(Math.ceil(busyTimeoutMs))}`);
 
@@ -137,9 +130,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtSet = this.db.prepare(
       `INSERT OR REPLACE INTO ${this.tableName} (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)`,
     );
-    this.stmtDel = this.db.prepare(
-      `DELETE FROM ${this.tableName} WHERE namespace = ? AND key = ?`,
-    );
+    this.stmtDel = this.db.prepare(`DELETE FROM ${this.tableName} WHERE namespace = ? AND key = ?`);
     // Cleanup-on-read deletes are conditional on the row still being the one
     // that was read, so a writer that refreshed the key in between is not
     // clobbered. (Safe here in a way it is not for Redis/Memcached: these
@@ -150,9 +141,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     this.stmtDelCorrupt = this.db.prepare(
       `DELETE FROM ${this.tableName} WHERE namespace = ? AND key = ? AND value = ?`,
     );
-    this.stmtClear = this.db.prepare(
-      `DELETE FROM ${this.tableName} WHERE namespace = ?`,
-    );
+    this.stmtClear = this.db.prepare(`DELETE FROM ${this.tableName} WHERE namespace = ?`);
     // has(), getTtl() and keys() skip rows whose value is not valid JSON, so
     // they agree with get(), which reports such a row as a miss (and deletes it).
     this.stmtHas = this.db.prepare(
@@ -177,7 +166,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   ): Database.Statement {
     let stmt = cache.get(size);
     if (stmt === undefined) {
-      stmt = this.db.prepare(sql(new Array<string>(size).fill("?").join(",")));
+      stmt = this.db.prepare(sql(new Array<string>(size).fill('?').join(',')));
       cache.set(size, stmt);
     }
     return stmt;
@@ -186,7 +175,8 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   // eslint-disable-next-line @typescript-eslint/require-await
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
     const row = this.stmtGet.get(this.namespace, key) as
-      { value: string; expires_at: number | null } | undefined;
+      | { value: string; expires_at: number | null }
+      | undefined;
     if (!row) return null;
 
     if (row.expires_at !== null && Date.now() >= row.expires_at) {
@@ -216,8 +206,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
       this.stmtDel.run(this.namespace, key);
       return;
     }
-    const expiresAt =
-      effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
+    const expiresAt = effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
     const serialized = stringifyOrUndefined(value);
     if (serialized === undefined) return;
     this.stmtSet.run(this.namespace, key, serialized, expiresAt);
@@ -242,19 +231,20 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   // eslint-disable-next-line @typescript-eslint/require-await
   async getTtl(key: string): Promise<TtlResult> {
     const row = this.stmtGetTtl.get(this.namespace, key) as
-      { expires_at: number | null } | undefined;
-    if (!row) return { kind: "missing" };
+      | { expires_at: number | null }
+      | undefined;
+    if (!row) return { kind: 'missing' };
 
-    if (row.expires_at === null) return { kind: "permanent" };
+    if (row.expires_at === null) return { kind: 'permanent' };
 
     const remaining = row.expires_at - Date.now();
     if (remaining <= 0) {
       // Clean up expired entry (only if it is still expired — see stmtDelExpired)
       this.stmtDelExpired.run(this.namespace, key, Date.now());
-      return { kind: "missing" };
+      return { kind: 'missing' };
     }
 
-    return { kind: "expiring", ttlMs: remaining };
+    return { kind: 'expiring', ttlMs: remaining };
   }
 
   // eslint-disable-next-line @typescript-eslint/require-await
@@ -282,11 +272,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
          WHERE namespace = ? AND key IN (${placeholders})
          AND (expires_at IS NULL OR expires_at > ?)`,
       );
-      const rows = stmt.all(
-        this.namespace,
-        ...padBatch(batch, size),
-        now,
-      ) as Array<{
+      const rows = stmt.all(this.namespace, ...padBatch(batch, size), now) as Array<{
         key: string;
         value: string;
         expires_at: number | null;
@@ -305,13 +291,11 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     if (corruptRows.length > 0) {
       // Delete row-by-row on the exact value read, so a writer that replaced
       // the corrupt payload with a good one in the meantime survives.
-      const deleteCorrupt = this.db.transaction(
-        (rows: Array<{ key: string; value: string }>) => {
-          for (const row of rows) {
-            this.stmtDelCorrupt.run(this.namespace, row.key, row.value);
-          }
-        },
-      );
+      const deleteCorrupt = this.db.transaction((rows: Array<{ key: string; value: string }>) => {
+        for (const row of rows) {
+          this.stmtDelCorrupt.run(this.namespace, row.key, row.value);
+        }
+      });
       deleteCorrupt(corruptRows);
     }
     return result;
@@ -321,26 +305,23 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   async mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void> {
     if (entries.length === 0) return;
 
-    const insertMany = this.db.transaction(
-      (items: readonly CacheSetEntry<T>[]) => {
-        for (const entry of items) {
-          // undefined is never stored — see set().
-          if (entry.value === undefined) continue;
-          const effectiveTtl = this.resolveTtl(entry.ttlMs);
-          // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
-          if (effectiveTtl !== undefined && effectiveTtl <= 0) {
-            this.stmtDel.run(this.namespace, entry.key);
-            continue;
-          }
-          const expiresAt =
-            effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
-          // Skipped, not thrown: one such entry must not roll back the batch.
-          const serialized = stringifyOrUndefined(entry.value);
-          if (serialized === undefined) continue;
-          this.stmtSet.run(this.namespace, entry.key, serialized, expiresAt);
+    const insertMany = this.db.transaction((items: readonly CacheSetEntry<T>[]) => {
+      for (const entry of items) {
+        // undefined is never stored — see set().
+        if (entry.value === undefined) continue;
+        const effectiveTtl = this.resolveTtl(entry.ttlMs);
+        // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
+        if (effectiveTtl !== undefined && effectiveTtl <= 0) {
+          this.stmtDel.run(this.namespace, entry.key);
+          continue;
         }
-      },
-    );
+        const expiresAt = effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
+        // Skipped, not thrown: one such entry must not roll back the batch.
+        const serialized = stringifyOrUndefined(entry.value);
+        if (serialized === undefined) continue;
+        this.stmtSet.run(this.namespace, entry.key, serialized, expiresAt);
+      }
+    });
     insertMany(entries);
   }
 

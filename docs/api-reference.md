@@ -7,7 +7,7 @@
 The main orchestrator that manages an ordered stack of cache adapters.
 
 ```ts
-import { CacheManager } from "@ziggurat-cache/core";
+import { CacheManager } from '@ziggurat-cache/core';
 ```
 
 #### Constructor
@@ -43,7 +43,7 @@ Queries layers sequentially from L1 to L*n*. Returns the first hit and backfills
 Each backfilled layer applies its own `defaultTtlMs`, capped by the source entry's recorded remaining lifetime (and by the source layer's `maxTtlMs`, when set), so a layer keeps its own staleness budget and a copy does not outlive its source. See [Backfill](core-concepts.md#backfill).
 
 ```ts
-const entry = await cache.get<User>("user:42");
+const entry = await cache.get<User>('user:42');
 if (entry) {
   console.log(entry.value); // User
   console.log(entry.expiresAt); // number | null
@@ -57,7 +57,7 @@ Writes the value to **all** layers. TTL is in milliseconds. Omit to fall back to
 A `ttlMs` of `0` or less means the value is already expired: nothing is stored, and any existing value for the key is removed, as with `delete`. This keeps `set(key, value, deadline - Date.now())` from leaving the previous value readable once the deadline has passed.
 
 ```ts
-await cache.set("user:42", userData, 300_000);
+await cache.set('user:42', userData, 300_000);
 ```
 
 A value of `undefined` is never stored — the write is a no-op on every layer and leaves any existing value under that key untouched.
@@ -67,7 +67,7 @@ A value of `undefined` is never stored — the write is a no-op on every layer a
 Removes the key from **all** layers.
 
 ```ts
-await cache.delete("user:42");
+await cache.delete('user:42');
 ```
 
 ##### `getLayers(): readonly CacheAdapter[]`
@@ -107,11 +107,7 @@ Every layer is attempted, even if one fails; any failures are then reported toge
 The primary API. Checks the cache first. On a miss, calls the factory, caches the result across all layers, and returns it. Includes stampede protection via request coalescing.
 
 ```ts
-const user = await cache.wrap(
-  "user:42",
-  async () => db.users.findById(42),
-  300_000,
-);
+const user = await cache.wrap('user:42', async () => db.users.findById(42), 300_000);
 ```
 
 **Behavior**:
@@ -134,9 +130,9 @@ Alias for `delete`. Convenience method for developers coming from Redis-style AP
 Batch get across layers with backfill. Missing keys are absent from the returned Map. Layers are queried sequentially with a shrinking remaining set — keys found in L1 are not queried in L2.
 
 ```ts
-const entries = await cache.mget<number>(["a", "b", "missing"]);
-entries.get("a")?.value; // number
-entries.has("missing"); // false
+const entries = await cache.mget<number>(['a', 'b', 'missing']);
+entries.get('a')?.value; // number
+entries.has('missing'); // false
 ```
 
 ##### `mset<T>(entries: CacheSetEntry<T>[]): Promise<void>`
@@ -145,8 +141,8 @@ Batch set across all layers with optional per-entry TTL. Writes to all layers in
 
 ```ts
 await cache.mset([
-  { key: "a", value: 1, ttlMs: 60_000 },
-  { key: "b", value: 2 },
+  { key: 'a', value: 1, ttlMs: 60_000 },
+  { key: 'b', value: 2 },
 ]);
 ```
 
@@ -155,7 +151,7 @@ await cache.mset([
 Batch delete across all layers.
 
 ```ts
-await cache.mdel(["a", "b"]);
+await cache.mdel(['a', 'b']);
 ```
 
 ##### `getTtl(key: string): Promise<TtlResult>`
@@ -163,13 +159,13 @@ await cache.mdel(["a", "b"]);
 Returns TTL information from the first layer with a hit. Returns a discriminated union:
 
 ```ts
-const result = await cache.getTtl("key");
+const result = await cache.getTtl('key');
 switch (result.kind) {
-  case "missing":
+  case 'missing':
     break; // key not found
-  case "permanent":
+  case 'permanent':
     break; // key exists, no expiration
-  case "expiring": // key exists, expires in result.ttlMs ms
+  case 'expiring': // key exists, expires in result.ttlMs ms
     console.log(result.ttlMs);
     break;
 }
@@ -187,7 +183,7 @@ Listeners are fire-and-forget: a return value is ignored, an `async` listener is
 
 ```ts
 // Track hit/miss ratio
-const unsub = cache.on("hit", (e) => {
+const unsub = cache.on('hit', (e) => {
   console.log(`Hit on ${e.key} from layer ${e.layerName} in ${e.durationMs}ms`);
 });
 
@@ -235,10 +231,7 @@ interface CacheSetEntry<T> {
 Discriminated union returned by `getTtl`.
 
 ```ts
-type TtlResult =
-  | { kind: "missing" }
-  | { kind: "permanent" }
-  | { kind: "expiring"; ttlMs: number };
+type TtlResult = { kind: 'missing' } | { kind: 'permanent' } | { kind: 'expiring'; ttlMs: number };
 ```
 
 ### `BaseCacheAdapter`
@@ -248,7 +241,7 @@ Abstract class that implements `CacheAdapter` with default implementations for a
 Extending it also supplies `ttlPolicy` from the TTL options you pass to `super()`, which is how `CacheManager` keeps backfilled entries inside your layer's policy. The default `mget` returns a **partial result** — a key whose `get` throws is omitted rather than rejecting the batch — unless **every** key's `get` throws, in which case it rejects with an `AggregateError` so an outage is reported as a layer failure rather than read as a batch of misses. `mset`/`mdel` reject on any failure so a failed write is reported as a layer failure. `dispose()` is a no-op; override it if your adapter starts timers or owns connections.
 
 ```ts
-import { BaseCacheAdapter } from "@ziggurat-cache/core";
+import { BaseCacheAdapter } from '@ziggurat-cache/core';
 ```
 
 See [Custom Adapters](custom-adapters.md) for a guide on building your own.
@@ -260,7 +253,7 @@ See [Custom Adapters](custom-adapters.md) for a guide on building your own.
 In-process cache adapter backed by [`node-cache`](https://www.npmjs.com/package/node-cache).
 
 ```ts
-import { MemoryAdapter } from "@ziggurat-cache/core";
+import { MemoryAdapter } from '@ziggurat-cache/core';
 ```
 
 #### Constructor
@@ -352,7 +345,7 @@ See [Custom Adapters](custom-adapters.md) for a guide on building your own. Exte
 Cache adapter for Redis using `ioredis`. Stores values as JSON strings.
 
 ```ts
-import { RedisAdapter } from "@ziggurat-cache/redis";
+import { RedisAdapter } from '@ziggurat-cache/redis';
 ```
 
 #### Constructor
@@ -372,11 +365,11 @@ new RedisAdapter(options: RedisAdapterOptions)
 | `maxTtlMs`             | `number`          | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
 
 ```ts
-import Redis from "ioredis";
+import Redis from 'ioredis';
 
 const adapter = new RedisAdapter({
-  client: new Redis("redis://localhost:6379"),
-  prefix: "myapp:",
+  client: new Redis('redis://localhost:6379'),
+  prefix: 'myapp:',
   defaultTtlMs: 600_000, // 10-minute default TTL
 });
 ```
@@ -409,7 +402,7 @@ See [Redis Adapter](redis-adapter.md) for detailed usage.
 NestJS dynamic module that provides a `CacheManager` via dependency injection.
 
 ```ts
-import { ZigguratModule } from "@ziggurat-cache/nestjs";
+import { ZigguratModule } from '@ziggurat-cache/nestjs';
 ```
 
 #### `ZigguratModule.forRoot(options: CacheManagerOptions): DynamicModule`
@@ -449,8 +442,8 @@ Asynchronous registration. Use when your cache configuration depends on other pr
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         layers: [
-          new MemoryAdapter({ defaultTtlMs: config.get("CACHE_DEFAULT_TTL") }),
-          new RedisAdapter({ client: new Redis(config.get("REDIS_URL")) }),
+          new MemoryAdapter({ defaultTtlMs: config.get('CACHE_DEFAULT_TTL') }),
+          new RedisAdapter({ client: new Redis(config.get('REDIS_URL')) }),
         ],
       }),
     }),
@@ -466,7 +459,7 @@ export class AppModule {}
 Method decorator that transparently wraps a service method with `CacheManager.wrap()`.
 
 ```ts
-import { Cached } from "@ziggurat-cache/nestjs";
+import { Cached } from '@ziggurat-cache/nestjs';
 ```
 
 #### Signature
@@ -504,16 +497,16 @@ The decorator injects the `CacheManager` automatically. Stampede protection (req
 Injection token for the `CacheManager` instance. Use this for manual injection:
 
 ```ts
-import { Inject } from "@nestjs/common";
-import { CACHE_MANAGER } from "@ziggurat-cache/nestjs";
-import type { CacheManager } from "@ziggurat-cache/core";
+import { Inject } from '@nestjs/common';
+import { CACHE_MANAGER } from '@ziggurat-cache/nestjs';
+import type { CacheManager } from '@ziggurat-cache/core';
 
 @Injectable()
 export class MyService {
   constructor(@Inject(CACHE_MANAGER) private cache: CacheManager) {}
 
   async doSomething() {
-    return this.cache.wrap("key", () => this.expensiveWork());
+    return this.cache.wrap('key', () => this.expensiveWork());
   }
 }
 ```
@@ -529,7 +522,7 @@ export class MyService {
 Connects a `CacheManager`'s event system to OpenTelemetry metrics. Requires `@opentelemetry/api` as a peer dependency — bring your own OTel SDK and exporter.
 
 ```ts
-import { instrumentCacheManager } from "@ziggurat-cache/otel";
+import { instrumentCacheManager } from '@ziggurat-cache/otel';
 ```
 
 #### Signature
@@ -577,18 +570,18 @@ Every metric carries a `cache.namespace` attribute when the instrumented manager
 #### Usage
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { instrumentCacheManager } from "@ziggurat-cache/otel";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { instrumentCacheManager } from '@ziggurat-cache/otel';
 
 const cache = new CacheManager({
   layers: [new MemoryAdapter()],
 });
 
 // Start recording metrics
-const cleanup = instrumentCacheManager(cache, { meterName: "my-app" });
+const cleanup = instrumentCacheManager(cache, { meterName: 'my-app' });
 
 // Use cache normally — metrics are recorded automatically
-await cache.wrap("key", () => fetchData());
+await cache.wrap('key', () => fetchData());
 
 // On shutdown
 cleanup();

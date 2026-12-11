@@ -1,7 +1,7 @@
-import { vi } from "vitest";
-import { runAdapterContractTests } from "../../../core/tests/contract/adapter-contract.test.js";
-import { RedisAdapter } from "../../src/redis-adapter.js";
-import type { Redis } from "ioredis";
+import { vi } from 'vitest';
+import { runAdapterContractTests } from '../../../core/tests/contract/adapter-contract.test.js';
+import { RedisAdapter } from '../../src/redis-adapter.js';
+import type { Redis } from 'ioredis';
 
 /**
  * Run contract tests against RedisAdapter using a mock Redis client.
@@ -22,11 +22,11 @@ function createInMemoryRedis(): Redis {
     }),
     set: vi.fn(async (key: string, value: string) => {
       store.set(key, { value, expiresAt: null });
-      return "OK";
+      return 'OK';
     }),
     psetex: vi.fn(async (key: string, ms: number, value: string) => {
       store.set(key, { value, expiresAt: Date.now() + ms });
-      return "OK";
+      return 'OK';
     }),
     del: vi.fn(async (...keys: string[]) => {
       for (const key of keys.flat()) {
@@ -35,20 +35,17 @@ function createInMemoryRedis(): Redis {
       return keys.flat().length;
     }),
     scan: vi.fn(async (_cursor: string, _match: string, pattern: string) => {
-      const prefix = pattern.replaceAll("*", "");
+      const prefix = pattern.replaceAll('*', '');
       // Redis never returns keys whose TTL has elapsed.
       const now = Date.now();
       const matching = Array.from(store.entries())
-        .filter(
-          ([k, e]) =>
-            k.startsWith(prefix) && (e.expiresAt === null || e.expiresAt > now),
-        )
+        .filter(([k, e]) => k.startsWith(prefix) && (e.expiresAt === null || e.expiresAt > now))
         .map(([k]) => k);
-      return ["0", matching];
+      return ['0', matching];
     }),
     flushdb: vi.fn(async () => {
       store.clear();
-      return "OK";
+      return 'OK';
     }),
     pipeline: vi.fn(() => {
       const commands: Array<() => [Error | null, unknown]> = [];
@@ -68,14 +65,14 @@ function createInMemoryRedis(): Redis {
         set: vi.fn((key: string, value: string) => {
           commands.push(() => {
             store.set(key, { value, expiresAt: null });
-            return [null, "OK"];
+            return [null, 'OK'];
           });
           return pipe;
         }),
         psetex: vi.fn((key: string, ms: number, value: string) => {
           commands.push(() => {
             store.set(key, { value, expiresAt: Date.now() + ms });
-            return [null, "OK"];
+            return [null, 'OK'];
           });
           return pipe;
         }),
@@ -109,7 +106,6 @@ function createInMemoryRedis(): Redis {
 // A prefix is required for clear()/flushAll() to be scoped rather than
 // database-wide, and the contract suite clears between cases.
 runAdapterContractTests(
-  "RedisAdapter",
-  () =>
-    new RedisAdapter({ client: createInMemoryRedis(), prefix: "contract:" }),
+  'RedisAdapter',
+  () => new RedisAdapter({ client: createInMemoryRedis(), prefix: 'contract:' }),
 );

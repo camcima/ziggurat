@@ -1,26 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument */
-import {
-  Inject,
-  Module,
-  type DynamicModule,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
-import { CacheManager, type CacheManagerOptions } from "@ziggurat-cache/core";
-import { CACHE_MANAGER } from "./constants.js";
+import { Inject, Module, type DynamicModule, type OnApplicationShutdown } from '@nestjs/common';
+import { CacheManager, type CacheManagerOptions } from '@ziggurat-cache/core';
+import { CACHE_MANAGER } from './constants.js';
 
 export interface ZigguratModuleAsyncOptions {
   imports?: any[];
-  useFactory: (
-    ...args: any[]
-  ) => CacheManagerOptions | Promise<CacheManagerOptions>;
+  useFactory: (...args: any[]) => CacheManagerOptions | Promise<CacheManagerOptions>;
   inject?: any[];
 }
 
 @Module({})
 export class ZigguratModule implements OnApplicationShutdown {
-  constructor(
-    @Inject(CACHE_MANAGER) private readonly cacheManager: CacheManager,
-  ) {}
+  constructor(@Inject(CACHE_MANAGER) private readonly cacheManager: CacheManager) {}
 
   /**
    * Release what the cache layers started (such as MemoryAdapter's expiry

@@ -22,28 +22,26 @@ npm install @ziggurat-cache/core
 ## Quick Start
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
 
 const cache = new CacheManager({
-  namespace: "users",
+  namespace: 'users',
   layers: [new MemoryAdapter({ defaultTtlMs: 300_000 })],
 });
 
 // wrap: fetch from cache or compute and cache
-const user = await cache.wrap(`profile:${userId}`, async () =>
-  db.users.findById(userId),
-);
+const user = await cache.wrap(`profile:${userId}`, async () => db.users.findById(userId));
 ```
 
 ## Multi-Layer Example
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 const cache = new CacheManager({
-  namespace: "products",
+  namespace: 'products',
   layers: [
     new MemoryAdapter({ defaultTtlMs: 30_000 }), // L1: 30s
     new RedisAdapter({ client: new Redis(), defaultTtlMs: 600_000 }), // L2: 10min
@@ -57,12 +55,10 @@ const product = await cache.wrap(id, async () => api.getProduct(id));
 ## Events
 
 ```ts
-cache.on("hit", (e) => console.log(`HIT ${e.key} from ${e.layerName}`));
-cache.on("miss", (e) => console.log(`MISS ${e.key}`));
-cache.on("backfill", (e) =>
-  console.log(`BACKFILL ${e.key} from ${e.fromLayerName}`),
-);
-cache.on("wrap:coalesce", (e) => console.log(`COALESCE ${e.key}`));
+cache.on('hit', (e) => console.log(`HIT ${e.key} from ${e.layerName}`));
+cache.on('miss', (e) => console.log(`MISS ${e.key}`));
+cache.on('backfill', (e) => console.log(`BACKFILL ${e.key} from ${e.fromLayerName}`));
+cache.on('wrap:coalesce', (e) => console.log(`COALESCE ${e.key}`));
 ```
 
 ## API

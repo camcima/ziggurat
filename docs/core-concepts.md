@@ -39,7 +39,7 @@ The `namespace` option on `CacheManager` prefixes all keys with `namespace:`. Th
 
 ```ts
 const userCache = new CacheManager({
-  namespace: "users",
+  namespace: 'users',
   layers: [memory, redis],
 });
 
@@ -96,10 +96,10 @@ const cache = new CacheManager({
 
 ```ts
 // Writes to L1 AND L2
-await cache.set("key", value, 60_000);
+await cache.set('key', value, 60_000);
 
 // Deletes from L1 AND L2
-await cache.delete("key");
+await cache.delete('key');
 ```
 
 ## Layer Access
@@ -206,7 +206,7 @@ const cache = new CacheManager({
 });
 
 // No TTL needed in wrap — adapters handle it
-await cache.wrap("key", factory);
+await cache.wrap('key', factory);
 ```
 
 ### Per-Call TTL
@@ -215,8 +215,8 @@ You can also pass a TTL directly to `set` or `wrap`. An explicit TTL wins over t
 
 ```ts
 // Overrides defaultTtlMs on every layer
-await cache.set("key", value, 300_000);
-await cache.wrap("key", factory, 300_000);
+await cache.set('key', value, 300_000);
+await cache.wrap('key', factory, 300_000);
 ```
 
 ### TTL Resolution Order
@@ -245,27 +245,25 @@ const cache = new CacheManager({
 });
 
 // Log cache misses
-cache.on("miss", (e) => {
+cache.on('miss', (e) => {
   console.log(`Miss: ${e.key} (${e.durationMs.toFixed(1)}ms)`);
 });
 
 // Track errors per layer
-cache.on("error", (e) => {
+cache.on('error', (e) => {
   console.error(`Layer ${e.layerName} failed on ${e.operation}:`, e.error);
 });
 
 // Monitor backfill activity
-cache.on("backfill", (e) => {
-  console.log(
-    `Backfill: ${e.key} from ${e.sourceLayerName} → ${e.targetLayerNames.join(", ")}`,
-  );
+cache.on('backfill', (e) => {
+  console.log(`Backfill: ${e.key} from ${e.sourceLayerName} → ${e.targetLayerNames.join(', ')}`);
 });
 ```
 
 The `on()` method returns an unsubscribe function:
 
 ```ts
-const unsub = cache.on("hit", listener);
+const unsub = cache.on('hit', listener);
 // ...later
 unsub(); // stop listening
 ```
@@ -275,7 +273,7 @@ unsub(); // stop listening
 The `@ziggurat-cache/otel` package translates cache events into OTel counters and histograms. It only depends on `@opentelemetry/api` (the lightweight API, not the SDK) — your application provides the SDK and exporter.
 
 ```ts
-import { instrumentCacheManager } from "@ziggurat-cache/otel";
+import { instrumentCacheManager } from '@ziggurat-cache/otel';
 
 const cleanup = instrumentCacheManager(cache);
 // Metrics are now flowing to your OTel backend

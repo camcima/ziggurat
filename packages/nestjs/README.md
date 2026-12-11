@@ -12,9 +12,9 @@ npm install @ziggurat-cache/core @ziggurat-cache/nestjs
 
 ```ts
 // app.module.ts
-import { Module } from "@nestjs/common";
-import { ZigguratModule } from "@ziggurat-cache/nestjs";
-import { MemoryAdapter } from "@ziggurat-cache/core";
+import { Module } from '@nestjs/common';
+import { ZigguratModule } from '@ziggurat-cache/nestjs';
+import { MemoryAdapter } from '@ziggurat-cache/core';
 
 @Module({
   imports: [
@@ -31,8 +31,8 @@ export class AppModule {}
 Zero-boilerplate method-level caching with full type safety:
 
 ```ts
-import { Injectable } from "@nestjs/common";
-import { Cached } from "@ziggurat-cache/nestjs";
+import { Injectable } from '@nestjs/common';
+import { Cached } from '@ziggurat-cache/nestjs';
 
 @Injectable()
 export class UserService {
@@ -57,7 +57,7 @@ ZigguratModule.forRootAsync({
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (config: ConfigService) => ({
-    layers: [new MemoryAdapter({ defaultTtlMs: config.get("CACHE_TTL") })],
+    layers: [new MemoryAdapter({ defaultTtlMs: config.get('CACHE_TTL') })],
   }),
 });
 ```
@@ -65,9 +65,9 @@ ZigguratModule.forRootAsync({
 ## Accessing CacheManager Directly
 
 ```ts
-import { Injectable, Inject } from "@nestjs/common";
-import { CACHE_MANAGER } from "@ziggurat-cache/nestjs";
-import { CacheManager } from "@ziggurat-cache/core";
+import { Injectable, Inject } from '@nestjs/common';
+import { CACHE_MANAGER } from '@ziggurat-cache/nestjs';
+import { CacheManager } from '@ziggurat-cache/core';
 
 @Injectable()
 export class MyService {

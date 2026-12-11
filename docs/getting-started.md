@@ -37,10 +37,10 @@ Requires `@nestjs/common` and `@nestjs/core` >= 10.x as peer dependencies.
 Every Ziggurat setup starts with a `CacheManager` and at least one adapter (layer). Each adapter can define its own `defaultTtlMs`, and the manager can set a `namespace` to prefix all keys:
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
 
 const cache = new CacheManager({
-  namespace: "users",
+  namespace: 'users',
   layers: [new MemoryAdapter({ defaultTtlMs: 300_000 })],
 });
 ```
@@ -69,17 +69,17 @@ You can also interact with the cache directly:
 
 ```ts
 // Store a value
-await cache.set("config:feature-flags", flags, 60_000);
+await cache.set('config:feature-flags', flags, 60_000);
 
 // Retrieve a value
-const entry = await cache.get<FeatureFlags>("config:feature-flags");
+const entry = await cache.get<FeatureFlags>('config:feature-flags');
 if (entry) {
   console.log(entry.value); // typed as FeatureFlags
   console.log(entry.expiresAt); // Unix timestamp or null
 }
 
 // Delete a specific key
-await cache.delete("config:feature-flags");
+await cache.delete('config:feature-flags');
 
 // Clear all cached data
 await cache.clear();
@@ -90,12 +90,12 @@ await cache.clear();
 To add distributed caching, stack a Redis adapter behind the memory layer. Each adapter defines its own TTL — memory expires fast, Redis holds data longer:
 
 ```ts
-import { CacheManager, MemoryAdapter } from "@ziggurat-cache/core";
-import { RedisAdapter } from "@ziggurat-cache/redis";
-import Redis from "ioredis";
+import { CacheManager, MemoryAdapter } from '@ziggurat-cache/core';
+import { RedisAdapter } from '@ziggurat-cache/redis';
+import Redis from 'ioredis';
 
 const cache = new CacheManager({
-  namespace: "products",
+  namespace: 'products',
   layers: [
     new MemoryAdapter({ maxTtlMs: 30_000 }), // L1: capped at 30s
     new RedisAdapter({ client: new Redis(), defaultTtlMs: 600_000 }), // L2: 10min

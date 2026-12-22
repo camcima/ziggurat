@@ -1,0 +1,194 @@
+docs/redis-adapter.md
+  s_d2c096b4be754b::t_8a76ad32d41999 36-40,140-142,145,147,152,155-162,181
+  s_d2c096b4be754b::t_c8bff19dcbbbc2 34-35
+docs/sqlite-adapter.md
+  s_d2c096b4be754b::t_5291d8627df5df 39-40,60-66,72-74
+  s_d2c096b4be754b::t_75987c426d265b 32-38
+docs/nestjs-integration.md
+  s_d2c096b4be754b::t_005b734633abf9 80
+  s_d2c096b4be754b::t_770c09f041205f 126
+  s_d2c096b4be754b::t_759226377d2fdd 123-125
+packages/core/README.md
+  s_d2c096b4be754b::t_583df20670efc4 20,60,82
+CONTRIBUTING.md
+  s_d2c096b4be754b::t_451f5fae893223 73-76
+  s_d2c096b4be754b::t_bc37460faf8173 7,23
+packages/otel/README.md
+  s_d2c096b4be754b::t_319beec0c0a90b 42-47
+  s_d2c096b4be754b::t_fd832bd0555177 40-41,48-55
+packages/sqlite/src/sqlite-adapter.ts
+  s_d2c096b4be754b::t_349cd206363b8b 19-41
+  s_d2c096b4be754b::t_eef4b9dc86ee82 287-290
+  s_d2c096b4be754b::t_cb09ae4bfe9fdb 252
+  s_d2c096b4be754b::t_1ffebdcb060213 191-215,217-221
+  s_d2c096b4be754b::t_c954b087b80d94 180
+  s_d2c096b4be754b::t_1ffb7b4bfb1744 216
+  s_d2c096b4be754b::t_3965ede9916efe 316,318
+  s_d2c096b4be754b::t_7894cd09b142df 243
+  s_d2c096b4be754b::t_b71ebef096aec4 81-82,85-92
+  s_d2c096b4be754b::t_e48db9b1333505 183
+  s_d2c096b4be754b::t_d73e90e941c1bf 296,298
+  s_d2c096b4be754b::t_8261919d7f6429 305
+  s_d2c096b4be754b::t_8a2f8842f82ae2 362-364
+  s_d2c096b4be754b::t_ac4df84b0864ab 131-136
+  s_d2c096b4be754b::t_c6fd8bb48d183c 177
+packages/core/src/decode-cache-entry.ts
+  s_d2c096b4be754b::t_c0d4ef7317e5c2 5-17
+  s_f2348e161f2e26::t_ca95dbbde08ed2 4
+packages/redis/tests/cluster/cluster-real.test.ts
+  s_d2c096b4be754b::t_52f154c9d75f8e 1-58
+docker-compose.yml
+  s_d2c096b4be754b::t_b1156e6ff1858b 14,19,28-53,57
+packages/sqlite/README.md
+  s_d2c096b4be754b::t_e82b6207d6170d 44
+packages/core/src/types.ts
+  s_d2c096b4be754b::t_8ea2081929de49 121
+  s_d2c096b4be754b::t_3a6736cb72927f 187-194
+  s_d2c096b4be754b::t_1f25e845e1f7fd 244-246
+  s_d2c096b4be754b::t_dc8bd873ee114c 251-254
+  s_d2c096b4be754b::t_2a5479e938c8b1 238
+  s_d2c096b4be754b::t_35faa276eb752c 104,106-107
+  s_d2c096b4be754b::t_edcb341c3edf83 230
+  s_d2c096b4be754b::t_8a5b2915a70b2d 64-71
+  s_d2c096b4be754b::t_6c13f26e916bcf 219,222-225
+  s_d2c096b4be754b::t_523a060c884460 115
+  s_72b1d3d862207d::t_7a6943d8779416 226
+.env.example
+  s_d2c096b4be754b::t_72b9a321ee46c1 8-10
+packages/core/src/memory-adapter.ts
+  s_d2c096b4be754b::t_7bc38c1da35a7f 14-19,21-22,24,26-30,34-35,38-40,43,46,66-80,85-86,95-105,108-114,116-119,130,141-155,157-159,163-168,170-176,179-181,188,193,199,204-207,212-213
+  s_d2c096b4be754b::t_0f97b06434be2c 169
+README.md
+  s_d2c096b4be754b::t_47a448ac3d4ab8 229
+packages/redis/README.md
+  s_d2c096b4be754b::t_ae7b830feacc70 36
+packages/memcache/README.md
+  s_d2c096b4be754b::t_e9fdc022ab05c9 42
+packages/core/tsconfig.json
+  s_d2c096b4be754b::t_2163ca80a8e0a5 4
+packages/otel/src/instrumentation.ts
+  s_d2c096b4be754b::t_9d5e1a9199c43f 166
+  s_d2c096b4be754b::t_1c4eb8f65487bc 109
+  s_d2c096b4be754b::t_317fa98ea11034 153
+packages/memcache/tests/contract/memcache-contract.test.ts
+  s_d2c096b4be754b::t_9e97fad7677913 42
+docs/core-concepts.md
+  s_d2c096b4be754b::t_5ff53832704b9e 154,167-181,190-192,194,250-256,279,311
+packages/redis/vitest.cluster.config.ts
+  s_d2c096b4be754b::t_27b0d1082d4d9b 2-3
+  s_d2c096b4be754b::t_27237514de099c 1,4-7
+packages/sqlite/tests/unit/sqlite-adapter.test.ts
+  s_d2c096b4be754b::t_e93002d9c9baed 658-666
+  s_d2c096b4be754b::t_0b6ec614ccf78a 1-4
+  s_d2c096b4be754b::t_19dea388330fc7 616-657,667-703
+packages/redis/src/redis-adapter.ts
+  s_d2c096b4be754b::t_9ca57af02cb980 260
+  s_d2c096b4be754b::t_856aa41091eb97 138-148
+  s_d2c096b4be754b::t_a2cba6a749cbdf 190
+  s_d2c096b4be754b::t_8a3799544cf4a1 6-7
+  s_d2c096b4be754b::t_736fe9903f915d 227
+  s_d2c096b4be754b::t_96697f63896033 244-245
+  s_d2c096b4be754b::t_c024385f6a65b8 175-176
+  s_d2c096b4be754b::t_90f2a88b30ae7f 25
+  s_d2c096b4be754b::t_5a5b355caa55ee 2-3
+  s_d2c096b4be754b::t_abcca11f70e73a 94-96
+  s_d2c096b4be754b::t_803262503f905a 133-134
+  s_d2c096b4be754b::t_fc1ef1d99ea184 46-55
+packages/memcache/tests/functional/memcache-real.test.ts
+  s_d2c096b4be754b::t_a260239b545904 25
+  s_d2c096b4be754b::t_bddb448689dfa8 34
+docs/custom-adapters.md
+  s_d2c096b4be754b::t_cf49aee019c3e7 156-157,175
+docs/memcache-adapter.md
+  s_d2c096b4be754b::t_ca413514dce5ce 38,40,86,94
+  s_d2c096b4be754b::t_0527116a52d19f 32-37
+packages/redis/vitest.config.ts
+  s_d2c096b4be754b::t_f3574dfc05bfb1 6
+packages/core/tests/unit/resilience.test.ts
+  s_d2c096b4be754b::t_71f2992e3c1c01 1-202,235-434
+  s_d2c096b4be754b::t_1e43659c5a56b3 203-212
+  s_d2c096b4be754b::t_5424528a18d4f3 213-234
+docs/advanced-usage.md
+  s_d2c096b4be754b::t_1b54508c90dcca 222,333-348,364-365,368-373,379,397,455-458,471-473,483,488,497
+packages/core/tests/unit/memory-adapter.test.ts
+  s_d2c096b4be754b::t_99ae218e960522 401-416
+  s_d2c096b4be754b::t_f0caa61cdad2af 224,228-230,233,237-241,245-253,256-259,261-262,268-278,281,284-290,326
+docs/api-reference.md
+  s_d2c096b4be754b::t_fcb7a7189770b8 27-29,33-36,100,102,104,116,123-124,131,141,152,199-212,256,274-275,296-297,362-368,393,397-398,415,496-497,555-565
+  s_d2c096b4be754b::t_6e93711c716452 21-26,566-568
+packages/redis/tests/unit/redis-cluster.test.ts
+  s_d2c096b4be754b::t_f26174aaa14193 1-100
+packages/core/tests/unit/encode-cache-entry.test.ts
+  s_d2c096b4be754b::t_6b63f13359c992 1-25
+packages/core/src/cache-manager.ts
+  s_d2c096b4be754b::t_8a23eb4b7f87aa 694-695
+  s_d2c096b4be754b::t_0c9c79b9afaecf 1,5,24-71,77-78,80,83-85,87-93,105-106,110-120,130-135,137-138,153-183,225,227-247,250,252,255-257,260-269,271,274-275,288-321,328-329,333-334,354-356,358,363,368-369,393-396,399-410,417,423-425,427,433,440-441,452-460,484,493,513,516,526-549,552-558,561-564,566,569,572-574,578-579,595-598,600-601,610-611,614,628,633-634,637,676-682,684,686,688-693,696-705,707-714,720,724-728,733,751,753-755,758
+  s_d2c096b4be754b::t_b948992376d732 706
+packages/core/src/index.ts
+  s_d2c096b4be754b::t_143b5460641221 5,28
+packages/redis/tests/unit/redis-adapter.test.ts
+  s_d2c096b4be754b::t_724cd16e432250 611-620
+packages/core/tsconfig.build.json
+  s_d2c096b4be754b::t_109017dace6d7b 4
+packages/core/package.json
+  s_d2c096b4be754b::t_1dc7837f0bd816 58
+packages/nestjs/src/cached.decorator.ts
+  s_d2c096b4be754b::t_69c0de1e2fb785 12-16
+packages/memcache/tests/unit/memcache-adapter.test.ts
+  s_d2c096b4be754b::t_73c362df2f26a7 142-153,157-161
+packages/otel/tests/unit/instrumentation.test.ts
+  s_d2c096b4be754b::t_a47bfd6a89bad6 452-473
+.github/workflows/ci.yml
+  s_d2c096b4be754b::t_fcb2e9f7552361 32,214,337-413,419-445,479-481
+  s_d2c096b4be754b::t_332c4ec87b119b 190,195
+  s_d2c096b4be754b::t_6456e4c448bad6 414-418
+packages/redis/package.json
+  s_d2c096b4be754b::t_a693725ad46d68 51
+package.json
+  s_d2c096b4be754b::t_c3d9748c026721 29,34-36,39,41,43
+  s_d2c096b4be754b::t_9c68cc5477adcc 18
+packages/nestjs/tests/unit/cached-decorator.test.ts
+  s_d2c096b4be754b::t_0494d418e4bf46 196-233
+packages/memcache/src/memcache-adapter.ts
+  s_d2c096b4be754b::t_d174fa65c1e55f 134-135,137-139
+  s_d2c096b4be754b::t_7c56428a14bf54 2
+  s_d2c096b4be754b::t_a551d53f777efb 38
+  s_d2c096b4be754b::t_571e4607df989a 8-14
+  s_d2c096b4be754b::t_6841dde601e2ea 45
+  s_d2c096b4be754b::t_3b201a9927211d 111-113
+  s_d2c096b4be754b::t_7c786c74fbf55a 136
+pnpm-lock.yaml
+  s_d2c096b4be754b::t_9c135a6581be31 16-17,26,31-32,34-35,37-38,46-47,50,52-53,58-59,62,66-68,71,77,90,96,121,127,143,149,162,168,184,190,197-198,482-483,486-487,495-496,504-505,513-514,522-523,531-532,544-545,553-554,562-563,571-573,580-581,589-590,598-599,607-608,774-775,777-778,783-784,789-790,795-796,801-802,807-808,813-814,819-820,826-827,833-834,840-841,847-848,854-855,861-862,868-869,875-876,881-882,887-888,893-894,929-930,935-936,941-942,947-948,953-954,959-960,965-966,971-972,978-979,985-986,992-993,999-1000,1006-1007,1013-1014,1020-1021,1027-1028,1033-1034,1039-1040,1045-1046,1065-1066,1071-1072,1077-1078,1083-1084,1089-1090,1095-1096,1101-1102,1108-1109,1115-1116,1122-1123,1129-1130,1136-1137,1143-1144,1149-1150,1154-1155,1160-1161,1337-1338,1342-1343,1347-1348,1352-1353,1357-1358,1362-1363,1757-1758,1832-1833,1955-1956,1960-1961,1965-1966,1970-1971,1975-1976,1980-1981,1985-1986,1990-1991,1995-1996,2000-2001,2005-2006,2010-2011,2244-2245,2264-2265,2358-2359,2412-2413,2441-2442,2468-2469,2615-2616,2676-2677,2682,2821,2829,2838,2910,3066,3068,3070-3071,3073,3077,3079-3080,3084,3086,3088,3097,3099-3101,3105,3107-3108,3112,3121,3123-3124,3128,3130-3131,3135,3137-3139,3143-3154,3158,3160-3161,3165,3167,3169,3173,3175-3176,3178,3182,3331,3333,3336,3339,3342,3345,3348,3351,3354,3357,3360,3363,3366,3369,3372,3375,3378,3381,3384,3387,3408,3411,3414,3417,3420,3423,3426,3429,3432,3435,3438,3441,3444,3447,3450,3453,3456,3459,3462,3471,3479-3480,3485,3488,3491,3494,3497,3500,3503,3506,3509,3512,3515,3518,3521,3524,3526,3529,3532,3621,3638,3641,3644,3647,3650,3653,3687,3695,3702,4031,4100,4211,4214,4217,4220,4223,4226,4229,4232,4235,4238,4241,4244,4246-4256,4449,4453-4471,4482,4484-4502,4579,4584,4587,4641,4643,4650-4651,4686,4688,4691-4706,4754,4875,4886,4895,4902,4904-4909,4943,4947-4948,4958,4961,4972
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "768993462f61b3ce29f4a1a179344df33f8801da",
+  "prompts": {},
+  "sessions": {
+    "s_72b1d3d862207d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1170a578-16ac-4881-9b75-9ab075e7a8d3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    },
+    "s_d2c096b4be754b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9095c9f0-ddae-4a89-8dd0-055604a8a294",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    },
+    "s_f2348e161f2e26": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5db9c495-3cf0-4303-a36a-6f050255f9ea",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Carlos Cima <camcima@users.noreply.github.com>"
+    }
+  }
+}

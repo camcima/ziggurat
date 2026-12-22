@@ -139,17 +139,26 @@ describe('MemcacheAdapter', () => {
     });
   });
 
-  describe('clear', () => {
-    it('should call flush on the memjs client', async () => {
-      await adapter.clear();
-      expect(mockClient.flush).toHaveBeenCalled();
+  describe.each(['clear', 'flushAll'] as const)('%s', (method) => {
+    it('refuses to flush the whole server by default, prefix or not', async () => {
+      const prefixed = new MemcacheAdapter({ client: mockClient, prefix: 'app:' });
+      await expect(adapter[method]()).rejects.toThrow(/allowGlobalFlush/);
+      await expect(prefixed[method]()).rejects.toThrow(/allowGlobalFlush/);
+      expect(mockClient.flush).not.toHaveBeenCalled();
+    });
+
+    it('flushes when allowGlobalFlush is set', async () => {
+      const a = new MemcacheAdapter({ client: mockClient, allowGlobalFlush: true });
+      await a[method]();
+      expect(mockClient.flush).toHaveBeenCalledTimes(1);
     });
   });
 
-  describe('flushAll', () => {
-    it('should call flush on the memjs client', async () => {
-      await adapter.flushAll();
-      expect(mockClient.flush).toHaveBeenCalled();
+  describe('values JSON cannot represent', () => {
+    it('leaves the existing value alone', async () => {
+      await adapter.set('k', 'good');
+      await adapter.set('k', () => 1);
+      expect((await adapter.get('k'))?.value).toBe('good');
     });
   });
 

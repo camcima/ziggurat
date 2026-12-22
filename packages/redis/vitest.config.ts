@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     globals: true,
-    exclude: ['**/functional/**', '**/node_modules/**'],
+    exclude: ['**/functional/**', '**/cluster/**', '**/node_modules/**'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

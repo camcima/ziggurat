@@ -16,6 +16,29 @@ function stringifyOrUndefined(value: unknown): string | undefined {
   return JSON.stringify(value);
 }
 
+/**
+ * Selects the value of a row that SQLite does not consider valid JSON, and
+ * NULL for any other. json_valid() also rejects values JSON.parse accepts
+ * (nested over 1000 levels deep), so parses() has the last word on those.
+ */
+const SUSPECT_VALUE = 'CASE WHEN json_valid(value) THEN NULL ELSE value END AS suspect';
+
+function parses(suspect: string | null): boolean {
+  if (suspect === null) return true;
+  try {
+    JSON.parse(suspect);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Another connection holds the lock, or this one may not write. */
+function isWriteRefused(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^SQLITE_(BUSY|LOCKED|READONLY)/.test(code);
+}
+
 function chunk<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) {
@@ -55,9 +78,18 @@ export interface SQLiteAdapterOptions extends AdapterTtlOptions {
    * with SQLITE_BUSY. Defaults to 5000; 0 means no wait — a concurrent writer
    * fails immediately. Always applied to the connection, replacing any
    * timeout it was opened with. Only relevant when several connections or
-   * processes share the database file.
+   * processes share the database file. better-sqlite3 is synchronous, so the
+   * whole process stands still for as long as a write waits.
    */
   busyTimeoutMs?: number;
+  /**
+   * Set journal_mode = WAL, synchronous = NORMAL and busy_timeout on the
+   * connection. Default true. These apply to the whole connection, and WAL to
+   * the database file: with synchronous = NORMAL a power failure can lose the
+   * latest commits of every table, not just the cache's. Pass false when `db`
+   * also holds application data and you configure it yourself.
+   */
+  configureConnection?: boolean;
 }
 
 export class SQLiteAdapter extends BaseCacheAdapter {
@@ -96,16 +128,13 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     SQLiteAdapter.validateTableName(this.tableName);
     this.namespace = options.namespace ?? '';
 
-    // Enable WAL mode for better concurrent read performance
-    this.db.pragma('journal_mode = WAL');
-    this.db.pragma('synchronous = NORMAL');
-    // Without this a write that collides with another connection's write
-    // throws SQLITE_BUSY immediately instead of waiting its turn.
-    const busyTimeoutMs = options.busyTimeoutMs ?? 5000;
-    if (!Number.isFinite(busyTimeoutMs) || busyTimeoutMs < 0) {
-      throw new Error(`busyTimeoutMs must be a finite number >= 0, got ${String(busyTimeoutMs)}`);
+    if (options.configureConnection ?? true) {
+      this.configureConnection(options.busyTimeoutMs ?? 5000);
+    } else if (options.busyTimeoutMs !== undefined) {
+      throw new Error(
+        'busyTimeoutMs has no effect with configureConnection: false. Set the timeout on the connection instead.',
+      );
     }
-    this.db.pragma(`busy_timeout = ${String(Math.ceil(busyTimeoutMs))}`);
 
     // Create table and index if not exists
     this.db.exec(`
@@ -145,18 +174,49 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     // has(), getTtl() and keys() skip rows whose value is not valid JSON, so
     // they agree with get(), which reports such a row as a miss (and deletes it).
     this.stmtHas = this.db.prepare(
-      `SELECT 1 FROM ${this.tableName} WHERE namespace = ? AND key = ? AND (expires_at IS NULL OR expires_at > ?) AND json_valid(value)`,
+      `SELECT ${SUSPECT_VALUE} FROM ${this.tableName} WHERE namespace = ? AND key = ? AND (expires_at IS NULL OR expires_at > ?)`,
     );
     this.stmtGetTtl = this.db.prepare(
-      `SELECT expires_at FROM ${this.tableName} WHERE namespace = ? AND key = ? AND json_valid(value)`,
+      `SELECT expires_at, ${SUSPECT_VALUE} FROM ${this.tableName} WHERE namespace = ? AND key = ?`,
     );
     this.stmtKeys = this.db.prepare(
-      `SELECT key FROM ${this.tableName} WHERE namespace = ? AND (expires_at IS NULL OR expires_at > ?) AND json_valid(value)`,
+      `SELECT key, ${SUSPECT_VALUE} FROM ${this.tableName} WHERE namespace = ? AND (expires_at IS NULL OR expires_at > ?)`,
     );
     this.stmtFlushAll = this.db.prepare(`DELETE FROM ${this.tableName}`);
     this.stmtPurge = this.db.prepare(
       `DELETE FROM ${this.tableName} WHERE namespace = ? AND expires_at IS NOT NULL AND expires_at <= ?`,
     );
+  }
+
+  private configureConnection(busyTimeoutMs: number): void {
+    if (!Number.isFinite(busyTimeoutMs) || busyTimeoutMs < 0) {
+      throw new Error(`busyTimeoutMs must be a finite number >= 0, got ${String(busyTimeoutMs)}`);
+    }
+    // Set first, so switching to WAL waits for a competing connection too.
+    // Without it a write that collides with another connection's write
+    // throws SQLITE_BUSY immediately instead of waiting its turn.
+    this.db.pragma(`busy_timeout = ${String(Math.ceil(busyTimeoutMs))}`);
+    // WAL mode gives better concurrent read performance.
+    this.db.pragma('journal_mode = WAL');
+    this.db.pragma('synchronous = NORMAL');
+  }
+
+  /**
+   * Run a cleanup delete on behalf of a read. The read's answer does not
+   * depend on it, so it must neither wait for another writer (which would
+   * block the event loop for the whole busy timeout) nor fail the read. A row
+   * left behind is retried by the next read or by purgeExpired().
+   */
+  private cleanUp(deleteRows: () => void): void {
+    const timeout = this.db.pragma('busy_timeout', { simple: true }) as number;
+    this.db.pragma('busy_timeout = 0');
+    try {
+      deleteRows();
+    } catch (error) {
+      if (!isWriteRefused(error)) throw error;
+    } finally {
+      this.db.pragma(`busy_timeout = ${String(timeout)}`);
+    }
   }
 
   private batchStatement(
@@ -180,7 +240,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
     if (!row) return null;
 
     if (row.expires_at !== null && Date.now() >= row.expires_at) {
-      this.stmtDelExpired.run(this.namespace, key, Date.now());
+      this.cleanUp(() => this.stmtDelExpired.run(this.namespace, key, Date.now()));
       return null;
     }
 
@@ -189,7 +249,7 @@ export class SQLiteAdapter extends BaseCacheAdapter {
       parsed = parseCachedJson(row.value) as T;
     } catch {
       // Corrupt/legacy payload — drop this exact row and report a miss.
-      this.stmtDelCorrupt.run(this.namespace, key, row.value);
+      this.cleanUp(() => this.stmtDelCorrupt.run(this.namespace, key, row.value));
       return null;
     }
     return { value: parsed, expiresAt: row.expires_at };
@@ -224,23 +284,25 @@ export class SQLiteAdapter extends BaseCacheAdapter {
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async has(key: string): Promise<boolean> {
-    const row = this.stmtHas.get(this.namespace, key, Date.now());
-    return row !== undefined;
+    const row = this.stmtHas.get(this.namespace, key, Date.now()) as
+      | { suspect: string | null }
+      | undefined;
+    return row !== undefined && parses(row.suspect);
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async getTtl(key: string): Promise<TtlResult> {
     const row = this.stmtGetTtl.get(this.namespace, key) as
-      | { expires_at: number | null }
+      | { expires_at: number | null; suspect: string | null }
       | undefined;
-    if (!row) return { kind: 'missing' };
+    if (!row || !parses(row.suspect)) return { kind: 'missing' };
 
     if (row.expires_at === null) return { kind: 'permanent' };
 
     const remaining = row.expires_at - Date.now();
     if (remaining <= 0) {
       // Clean up expired entry (only if it is still expired — see stmtDelExpired)
-      this.stmtDelExpired.run(this.namespace, key, Date.now());
+      this.cleanUp(() => this.stmtDelExpired.run(this.namespace, key, Date.now()));
       return { kind: 'missing' };
     }
 
@@ -251,8 +313,9 @@ export class SQLiteAdapter extends BaseCacheAdapter {
   async keys(): Promise<string[]> {
     const rows = this.stmtKeys.all(this.namespace, Date.now()) as Array<{
       key: string;
+      suspect: string | null;
     }>;
-    return rows.map((r) => r.key);
+    return rows.filter((r) => parses(r.suspect)).map((r) => r.key);
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
@@ -296,7 +359,9 @@ export class SQLiteAdapter extends BaseCacheAdapter {
           this.stmtDelCorrupt.run(this.namespace, row.key, row.value);
         }
       });
-      deleteCorrupt(corruptRows);
+      this.cleanUp(() => {
+        deleteCorrupt(corruptRows);
+      });
     }
     return result;
   }

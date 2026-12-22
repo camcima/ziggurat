@@ -48,6 +48,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --reporter=default --reporter=junit --outputFile=test-report.junit.xml",
     "test:functional": "vitest run --config vitest.functional.config.ts",
+    "test:functional:cluster": "vitest run --config vitest.cluster.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.json --rootDir ../.."
   },

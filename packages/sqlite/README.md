@@ -41,6 +41,7 @@ interface SQLiteAdapterOptions {
   tableName?: string; // Table name (default: "ziggurat_cache")
   namespace?: string; // Key namespace within the table (default: "")
   busyTimeoutMs?: number; // Wait for a competing writer (default: 5000)
+  configureConnection?: boolean; // Set WAL and related pragmas (default: true)
 }
 ```
 

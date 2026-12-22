@@ -77,7 +77,7 @@ Register it **once**, in the root module. Each `forRoot()` call creates its own 
 
 ### Shutdown
 
-When the application closes (`app.close()`, or a signal after `app.enableShutdownHooks()`), `ZigguratModule` calls `CacheManager.close()`, which stops what the layers started, such as `MemoryAdapter`'s `checkPeriodMs` timer. Clients you passed to adapters, like an ioredis instance, are not closed by the module; close them in your own shutdown hook.
+When the application closes (`app.close()`, or a signal after `app.enableShutdownHooks()`), `ZigguratModule` calls `CacheManager.close()`, which waits up to 5 seconds for background cache writes, then stops what the layers started, such as `MemoryAdapter`'s `checkPeriodMs` timer. Clients you passed to adapters, like an ioredis instance, are not closed by the module; close them in your own shutdown hook.
 
 ## The `@Cached()` Decorator
 
@@ -120,10 +120,10 @@ Only instance methods can be decorated. Applying `@Cached()` to a static method 
 
 ### Options
 
-| Property | Type                         | Description                                                       |
-| -------- | ---------------------------- | ----------------------------------------------------------------- |
-| `key`    | `(...args: any[]) => string` | Receives the method's arguments and returns the cache key string. |
-| `ttlMs`  | `number`                     | _(optional)_ TTL in milliseconds. Omit for no expiration.         |
+| Property | Type                         | Description                                                                                                            |
+| -------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `key`    | `(...args: any[]) => string` | Receives the method's arguments and returns the cache key string.                                                      |
+| `ttlMs`  | `number`                     | _(optional)_ TTL in milliseconds. Omit for no expiration. `NaN` or an infinite value throws when the class is defined. |
 
 ### Multi-Argument Key Functions
 

@@ -39,6 +39,7 @@ interface MemcacheAdapterOptions {
   defaultTtlMs?: number; // Fallback TTL when a call passes none
   maxTtlMs?: number; // Upper bound applied to every entry
   prefix?: string; // Key prefix (default: none)
+  allowGlobalFlush?: boolean; // Permit clear()/flushAll(), which erase the whole server
 }
 ```
 

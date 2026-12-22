@@ -106,6 +106,7 @@ export function instrumentCacheManager(
     cacheManager.on('hit', (e) => {
       const attributes = withNamespace(e.namespace, {
         'cache.layer': e.layerName,
+        'cache.layer_index': e.layerIndex,
         'cache.operation': 'get',
       });
       current().hitCounter.add(1, attributes);
@@ -149,6 +150,7 @@ export function instrumentCacheManager(
         1,
         withNamespace(e.namespace, {
           'cache.layer': e.layerName,
+          'cache.layer_index': e.layerIndex,
           'cache.operation': e.operation,
         }),
       );
@@ -161,6 +163,7 @@ export function instrumentCacheManager(
         1,
         withNamespace(e.namespace, {
           'cache.source_layer': e.sourceLayerName,
+          'cache.source_layer_index': e.sourceLayerIndex,
         }),
       );
     }),

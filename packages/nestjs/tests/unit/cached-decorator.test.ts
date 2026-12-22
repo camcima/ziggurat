@@ -193,4 +193,42 @@ describe('@Cached() decorator', () => {
       }).toThrow(/@Cached\(\) on WithGetter\.value: only methods/);
     });
   });
+
+  it('does not deadlock when an override calls super with the same key', async () => {
+    @Injectable()
+    class Base {
+      @Cached({ key: (id: string) => `shared:${id}` })
+      async find(id: string): Promise<string> {
+        return `row-${id}`;
+      }
+    }
+    @Injectable()
+    class Derived extends Base {
+      @Cached({ key: (id: string) => `shared:${id}` })
+      override async find(id: string): Promise<string> {
+        return `derived-${await super.find(id)}`;
+      }
+    }
+    const module = await Test.createTestingModule({
+      imports: [ZigguratModule.forRoot({ layers: [new MemoryAdapter()] })],
+      providers: [Derived],
+    }).compile();
+    expect(await module.get(Derived).find('1')).toBe('derived-row-1');
+    expect(await module.get(Derived).find('1')).toBe('derived-row-1');
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    'rejects ttlMs %s when the class is defined',
+    (ttlMs) => {
+      expect(() => {
+        class Broken {
+          @Cached({ key: () => 'k', ttlMs })
+          async run(): Promise<number> {
+            return 1;
+          }
+        }
+        return Broken;
+      }).toThrow(/ttlMs/);
+    },
+  );
 });

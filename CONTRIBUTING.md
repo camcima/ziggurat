@@ -4,7 +4,7 @@ Contributions are welcome! This guide covers the development workflow and conven
 
 ## Prerequisites
 
-- Node.js 22.13 or later (22 or 24) for development, tests and builds; CI covers both
+- Node.js 22.13 or later (22, 24 or 26) for development, tests and builds; CI covers all three
 - Node.js 24 to cut a release
 - pnpm (the version is pinned by `packageManager`; use [Corepack](https://nodejs.org/api/corepack.html) or `npm i -g pnpm`)
 - On Windows, use [WSL](https://learn.microsoft.com/windows/wsl/): the release scripts spawn
@@ -20,7 +20,7 @@ Two different floors apply, and they are not the same number:
 | **Developing this repo**          | ≥ 22.13 | pnpm 11 loads the `node:sqlite` builtin, which does not exist before 22.13 |
 | **Consuming a published package** | ≥ 22    | The oldest supported Node.js line; Node 20 is end-of-life                  |
 
-The root `package.json` is `private: true`, so its `engines.node` (`>=22.13`) constrains contributors only. The six published packages declare `>=22`. The `compat` CI job runs `scripts/smoke-test.mjs`, which loads every bundle and exercises the core API on Node 22 and 24, so the claim stays honest.
+The root `package.json` is `private: true`, so its `engines.node` (`>=22.13`) constrains contributors only. The six published packages declare `>=22`. The `compat` CI job runs `scripts/smoke-test.mjs`, which loads every bundle and exercises the core API on Node 22, 24 and 26, so the claim stays honest.
 
 Don't "fix" the mismatch by raising the packages to match the root. They describe different audiences.
 
@@ -70,6 +70,10 @@ The Redis, Memcached and SQLite adapters also have functional tests against real
 docker compose --profile redis --profile memcached up -d
 cp .env.example .env    # REDIS_URL and MEMCACHE_URL
 pnpm test:functional    # redis, memcache and sqlite
+
+# RedisAdapter against a three-node cluster
+docker compose --profile redis-cluster up -d --wait
+pnpm test:functional:redis-cluster
 ```
 
 Each Redis and Memcached suite starts with a connection check that fails when its URL is unset or

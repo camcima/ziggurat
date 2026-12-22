@@ -151,7 +151,7 @@ Request 3 → [coalesced] ──────────────────
 Request N → [coalesced] ─────────────────────────────→ same result
 ```
 
-The factory executes **once per manager instance**. All N callers get the same value. Separate `CacheManager` instances — and separate processes — keep separate in-flight maps, so each can run the factory once.
+The factory normally executes **once per manager instance**. All N callers get the same value. Separate `CacheManager` instances — and separate processes — keep separate in-flight maps, so each can run the factory once.
 
 ### Configuration
 
@@ -164,6 +164,21 @@ const cache = new CacheManager({
 });
 ```
 
+Every later caller joins the operation in progress however long it has been running, so one factory or layer that hangs holds all of them. Set `stampede.maxJoinAgeMs` to stop joining an operation past a given age; the next caller then starts a new one:
+
+```ts
+const cache = new CacheManager({
+  layers: [new MemoryAdapter()],
+  stampede: { maxJoinAgeMs: 10_000 },
+});
+```
+
+Callers that had already joined keep waiting for the old operation. Choose a value well above the slowest normal factory run, or concurrent runs become routine.
+
+### Nested `wrap()` calls
+
+A factory may call `wrap()` for another key. If it calls `wrap()` for a key whose operation is, directly or through other factories, waiting for it, joining would be a deadlock. Ziggurat detects that and runs the inner factory directly instead. This covers cycles through several managers, and an overridden `@Cached()` method that calls `super` with the same key.
+
 ### Error Propagation
 
 If the factory function throws an error during coalescing — synchronously or by rejecting — the error propagates to **all** coalesced callers. The in-flight entry is cleaned up so subsequent calls trigger a fresh factory invocation.
@@ -172,10 +187,11 @@ If the factory function throws an error during coalescing — synchronously or b
 
 A `set`, `delete`, `mset`, or `mdel` of a key detaches any `wrap()` still in progress for it, whether or not coalescing is enabled. The detached callers still receive the value their factory computed, but that value is **not** written to the cache — it would overwrite the newer mutation — and later callers start a fresh operation instead of joining it.
 
-This ordering is local to one manager and covers only factory results. It does not cover:
+The same goes for backfills: a `get` or `mget` that overlaps a mutation of a key returns the value it read, but does not copy it into the faster layers.
 
-- a `wrap()` write that had already been sent to a layer when the mutation started;
-- a backfill from a lower layer whose read began before the mutation;
+This ordering is local to one manager. It does not cover:
+
+- a `wrap()` write or a backfill that had already been sent to a layer when the mutation started;
 - mutations made by another manager or process sharing the same backend.
 
 Use finite TTLs (`maxTtlMs`) to bound how long such a stale value can survive.
@@ -231,7 +247,13 @@ Internally, TTL is stored as an absolute Unix timestamp (`expiresAt`) on the `Ca
 
 ### Values that are never stored
 
-`set(key, undefined)` and `mset` entries whose value is `undefined` are silently skipped by every adapter — no backend can round-trip `undefined`, so storing it would read back as either a miss or a hit carrying `undefined`, depending on the layer. The write is a no-op: `get`, `has`, `getTtl`, and `keys` all report the key as absent, and an existing value under that key is left untouched rather than being overwritten.
+`set(key, undefined)` and `mset` entries whose value is `undefined` are silently skipped by every adapter — no backend can round-trip `undefined`, so storing it would read back as either a miss or a hit carrying `undefined`, depending on the layer. The write is a no-op: `get`, `has`, `getTtl`, and `keys` all report the key as absent, and an existing value under that key is left untouched rather than being overwritten. No `set` event is emitted either.
+
+So a factory that returns `undefined` for "not found" runs again on every `wrap()`. Return `null` instead: it is stored like any other value.
+
+### Invalid TTLs
+
+A `ttlMs` that is `NaN` or infinite throws a `TypeError` from `set`, `mset` and `wrap`. For no expiration, omit it.
 
 ## Observability
 
@@ -254,7 +276,7 @@ cache.on('error', (e) => {
   console.error(`Layer ${e.layerName} failed on ${e.operation}:`, e.error);
 });
 
-// Monitor backfill activity
+// Monitor completed backfills
 cache.on('backfill', (e) => {
   console.log(`Backfill: ${e.key} from ${e.sourceLayerName} → ${e.targetLayerNames.join(', ')}`);
 });
@@ -286,7 +308,7 @@ See the [API Reference](api-reference.md#zigguratolel) for the full list of reco
 Ziggurat is designed to be resilient. Cross-layer operations are best-effort, not atomic — there is no distributed transaction across independent backends. Individual layer failures never crash the overall operation:
 
 - **`get`**: If a layer throws during a read, it is skipped and the next layer is queried.
-- **`set` / `delete`**: Operations use `Promise.allSettled`, so failures on one layer don't prevent success on others. This can leave layers temporarily inconsistent until the next write reconciles them.
+- **`set` / `delete`**: Operations use `Promise.allSettled`, so failures on one layer don't prevent success on others. This can leave layers temporarily inconsistent until the next write reconciles them. Set [`strictWrites`](advanced-usage.md#write-failure-visibility-and-strictwrites) to have failures throw.
 - **Backfill failures**: If backfilling a higher layer fails after a lower-layer hit, the value is still returned to the caller.
 
 This means a transient Redis connection error won't prevent your application from serving data from memory — or vice versa.

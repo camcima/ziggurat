@@ -449,4 +449,26 @@ describe('instrumentCacheManager', () => {
     cleanupUsers();
     cleanupProducts();
   });
+
+  it('tells apart layers that share a name', async () => {
+    const l1 = new MemoryAdapter();
+    const l2 = new MemoryAdapter();
+    const manager = new CacheManager({ layers: [l1, l2], syncBackfill: true });
+    const cleanup = instrumentCacheManager(manager);
+    await l2.set('k', 1);
+    await manager.get('k'); // hit in the second layer, backfills the first
+    await manager.get('k'); // hit in the first
+    l1.set = () => Promise.reject(new Error('down'));
+    await manager.set('k', 2);
+
+    const collected = await collectMetrics();
+    const indexes = (name: string, attribute: string) =>
+      findMetric(collected, name)
+        ?.dataPoints.map((dp) => dp.attributes[attribute])
+        .sort();
+    expect(indexes('ziggurat.cache.hit', 'cache.layer_index')).toEqual([0, 1]);
+    expect(indexes('ziggurat.cache.error', 'cache.layer_index')).toEqual([0]);
+    expect(indexes('ziggurat.cache.backfill', 'cache.source_layer_index')).toEqual([1]);
+    cleanup();
+  });
 });

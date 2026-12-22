@@ -31,13 +31,13 @@ const cache = new CacheManager({
 
 ### `RedisAdapterOptions`
 
-| Property               | Type      | Default      | Description                                                                                                                                    |
-| ---------------------- | --------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client`               | `Redis`   | _(required)_ | A configured ioredis client instance.                                                                                                          |
-| `prefix`               | `string`  | `""`         | String prepended to all keys for infrastructure-level isolation.                                                                               |
-| `allowUnprefixedClear` | `boolean` | `false`      | Permits `clear()`/`flushAll()` when no `prefix` is set. Without it, those methods refuse to run rather than delete the whole database.         |
-| `defaultTtlMs`         | `number`  | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
-| `maxTtlMs`             | `number`  | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
+| Property               | Type               | Default      | Description                                                                                                                                    |
+| ---------------------- | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client`               | `Redis \| Cluster` | _(required)_ | A configured ioredis client: standalone, Sentinel, or [Cluster](#cluster).                                                                     |
+| `prefix`               | `string`           | `""`         | String prepended to all keys for infrastructure-level isolation.                                                                               |
+| `allowUnprefixedClear` | `boolean`          | `false`      | Permits `clear()`/`flushAll()` when no `prefix` is set. Without it, those methods refuse to run rather than delete the whole database.         |
+| `defaultTtlMs`         | `number`           | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
+| `maxTtlMs`             | `number`           | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
 
 ### Key Prefixing
 
@@ -137,22 +137,30 @@ process.on('SIGTERM', async () => {
 
 ## Redis Cluster and Sentinel
 
-Since you provide your own ioredis client, you can use any ioredis-supported topology:
+Since you provide your own ioredis client, you can use any ioredis-supported topology.
+
+### Cluster
 
 ```ts
-// Cluster
-import Redis from 'ioredis';
+import { Cluster } from 'ioredis';
 
-const cluster = new Redis.Cluster([
+const cluster = new Cluster([
   { host: 'node1', port: 6379 },
   { host: 'node2', port: 6379 },
 ]);
 
-const adapter = new RedisAdapter({ client: cluster as any, prefix: 'app:' });
+const adapter = new RedisAdapter({ client: cluster, prefix: 'app:' });
 ```
 
+A cluster rejects pipelines and multi-key commands whose keys live on different nodes, so the adapter behaves differently there:
+
+- `mget`, `mset` and `mdel` send one command per key, at most 32 at a time, instead of one pipeline. A large batch costs more round trips than on a single Redis.
+- `keys()`, `clear()` and `flushAll()` scan every master in turn.
+- `clear()` is not atomic across nodes: if one node fails, the keys on others may already be gone.
+
+### Sentinel
+
 ```ts
-// Sentinel
 const redis = new Redis({
   sentinels: [
     { host: 'sentinel1', port: 26379 },
@@ -170,7 +178,7 @@ The adapter uses `JSON.stringify` / `JSON.parse` for serialization. This means:
 
 **Supported types**: strings, numbers, booleans, `null`, plain objects, and arrays (including nested).
 
-**Not supported**: `Date` objects (serialized as ISO strings), `Map`, `Set`, `BigInt`, functions, `undefined`, circular references, class instances with methods.
+**Not supported**: `Date` objects (serialized as ISO strings), `Map`, `Set`, `BigInt`, functions, `undefined`, circular references, class instances with methods. A value JSON has no form for, such as a function, is not written, like `undefined`; a `BigInt` or circular reference makes the write fail.
 
 If you need to cache non-JSON-serializable values, serialize them before passing to the cache:
 

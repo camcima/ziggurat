@@ -1,9 +1,10 @@
 import type { AdapterTtlOptions, CacheEntry, CacheSetEntry } from '@ziggurat-cache/core';
-import { BaseCacheAdapter, decodeCacheEntry } from '@ziggurat-cache/core';
-import type { Redis } from 'ioredis';
+import { BaseCacheAdapter, decodeCacheEntry, encodeCacheEntry } from '@ziggurat-cache/core';
+import type { Cluster, Redis } from 'ioredis';
 
 export interface RedisAdapterOptions extends AdapterTtlOptions {
-  client: Redis;
+  /** A connected ioredis client: standalone, Sentinel, or Cluster. */
+  client: Redis | Cluster;
   prefix?: string;
   /**
    * Permit clear()/flushAll() when no `prefix` is configured. Without a
@@ -21,7 +22,7 @@ const DELETE_BATCH_SIZE = 500;
 
 export class RedisAdapter extends BaseCacheAdapter {
   readonly name = 'redis';
-  private readonly client: Redis;
+  private readonly client: Redis | Cluster;
   private readonly prefix: string;
   private readonly allowUnprefixedClear: boolean;
   /**
@@ -40,6 +41,16 @@ export class RedisAdapter extends BaseCacheAdapter {
     const clientOptions = (options.client as { options?: { keyPrefix?: unknown } }).options;
     this.clientKeyPrefix =
       typeof clientOptions?.keyPrefix === 'string' ? clientOptions.keyPrefix : '';
+  }
+
+  /**
+   * The client as a Cluster, or undefined. A cluster rejects pipelines and
+   * multi-key commands whose keys live on different nodes, so batches there
+   * go through BaseCacheAdapter's defaults: one command per key, a bounded
+   * number at a time, each routed by the client to the right node.
+   */
+  private get cluster(): Cluster | undefined {
+    return this.client.isCluster ? (this.client as Cluster) : undefined;
   }
 
   private prefixedKey(key: string): string {
@@ -80,7 +91,9 @@ export class RedisAdapter extends BaseCacheAdapter {
     }
     const ttlInt = effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
     const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
-    const serialized = JSON.stringify({ value, expiresAt });
+    const serialized = encodeCacheEntry(value, expiresAt);
+    // JSON cannot represent the value: a no-op, like undefined.
+    if (serialized === undefined) return;
     const prefixed = this.prefixedKey(key);
 
     if (ttlInt !== undefined) {
@@ -117,18 +130,22 @@ export class RedisAdapter extends BaseCacheAdapter {
    * Yields this adapter's keys one SCAN page at a time, as the names the
    * client addresses them by (that is, with the client's `keyPrefix`
    * stripped, since ioredis re-applies it to every key argument). Paging
-   * keeps memory bounded however large the keyspace is.
+   * keeps memory bounded however large the keyspace is. SCAN covers a single
+   * node, so on a cluster every master is scanned in turn.
    */
   private async *scanKeyBatches(): AsyncGenerator<string[]> {
     const pattern = RedisAdapter.escapeGlob(this.clientKeyPrefix + this.prefix) + '*';
-    let cursor = '0';
-    do {
-      const [nextCursor, batch] = await this.client.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
-      cursor = nextCursor;
-      if (batch.length > 0) {
-        yield batch.map((k) => k.slice(this.clientKeyPrefix.length));
-      }
-    } while (cursor !== '0');
+    const nodes = this.cluster?.nodes('master') ?? [this.client as Redis];
+    for (const node of nodes) {
+      let cursor = '0';
+      do {
+        const [nextCursor, batch] = await node.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+        cursor = nextCursor;
+        if (batch.length > 0) {
+          yield batch.map((k) => k.slice(this.clientKeyPrefix.length));
+        }
+      } while (cursor !== '0');
+    }
   }
 
   /** Delete keys (as the client addresses them) in bounded UNLINK batches. */
@@ -155,7 +172,8 @@ export class RedisAdapter extends BaseCacheAdapter {
     // Delete each page as it arrives rather than collecting the whole
     // keyspace first. Deleting keys SCAN has already returned is safe.
     for await (const batch of this.scanKeyBatches()) {
-      await this.unlinkInBatches(batch);
+      if (this.cluster === undefined) await this.unlinkInBatches(batch);
+      else await super.mdel(batch.map((k) => k.slice(this.prefix.length)));
     }
   }
 
@@ -169,6 +187,7 @@ export class RedisAdapter extends BaseCacheAdapter {
 
   async mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>> {
     if (keys.length === 0) return new Map();
+    if (this.cluster !== undefined) return super.mget<T>(keys);
 
     const prefixedKeys = keys.map((k) => this.prefixedKey(k));
     const pipeline = this.client.pipeline();
@@ -205,6 +224,7 @@ export class RedisAdapter extends BaseCacheAdapter {
 
   async mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void> {
     if (entries.length === 0) return;
+    if (this.cluster !== undefined) return super.mset(entries);
 
     const pipeline = this.client.pipeline();
     let queued = 0;
@@ -221,7 +241,8 @@ export class RedisAdapter extends BaseCacheAdapter {
       }
       const ttlInt = effectiveTtl !== undefined ? Math.ceil(effectiveTtl) : undefined;
       const expiresAt = ttlInt !== undefined ? Date.now() + ttlInt : null;
-      const serialized = JSON.stringify({ value: entry.value, expiresAt });
+      const serialized = encodeCacheEntry(entry.value, expiresAt);
+      if (serialized === undefined) continue;
 
       if (ttlInt !== undefined) {
         pipeline.psetex(prefixed, ttlInt, serialized);
@@ -236,6 +257,7 @@ export class RedisAdapter extends BaseCacheAdapter {
   }
 
   async mdel(keys: readonly string[]): Promise<void> {
+    if (this.cluster !== undefined) return super.mdel(keys);
     await this.unlinkInBatches(keys.map((k) => this.prefixedKey(k)));
   }
 }

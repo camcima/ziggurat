@@ -11,11 +11,12 @@
 #   3. Add the corresponding env var to .env.example
 #   4. Add a matrix entry to the `functional` job in .github/workflows/ci.yml
 
+# Ports are published on 127.0.0.1 only: none of these backends has a password.
 services:
   redis:
     image: redis:7-alpine
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
     profiles:
       - redis
     healthcheck:
@@ -24,10 +25,40 @@ services:
       timeout: 3s
       retries: 5
 
+  # Three masters in one container. They announce 127.0.0.1, so the same
+  # addresses work between the nodes and from the host.
+  redis-cluster:
+    # redis:7.4.12, the same image as the `functional` job in ci.yml
+    image: redis:7.4.12@sha256:6b645a37f49b0546582468706b32e71a8b7fbb5ba4583d0f9e27a8004716b738
+    command:
+      - sh
+      - -c
+      - |
+        for port in 7001 7002 7003; do
+          redis-server --port $$port --cluster-enabled yes --cluster-config-file nodes-$$port.conf \
+            --cluster-announce-ip 127.0.0.1 --protected-mode no --save '' --daemonize yes
+        done
+        until redis-cli -p 7003 ping; do sleep 0.2; done
+        redis-cli --cluster create 127.0.0.1:7001 127.0.0.1:7002 127.0.0.1:7003 --cluster-yes
+        exec tail -f /dev/null
+    ports:
+      - '127.0.0.1:7001-7003:7001-7003'
+    profiles:
+      - redis-cluster
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'for p in 7001 7002 7003; do redis-cli -p $$p cluster info | grep -q cluster_state:ok || exit 1; done',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   memcached:
     image: memcached:1-alpine
     ports:
-      - '11211:11211'
+      - '127.0.0.1:11211:11211'
     profiles:
       - memcached
     healthcheck:

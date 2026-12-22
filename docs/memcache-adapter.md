@@ -29,14 +29,15 @@ const cache = new CacheManager({
 
 ## Configuration
 
-| Property       | Type           | Default      | Description                                                                                                                                    |
-| -------------- | -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client`       | `memjs.Client` | _(required)_ | A configured memjs client instance.                                                                                                            |
-| `prefix`       | `string`       | `""`         | Key prefix for infrastructure-level isolation.                                                                                                 |
-| `defaultTtlMs` | `number`       | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
-| `maxTtlMs`     | `number`       | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
+| Property           | Type           | Default      | Description                                                                                                                                    |
+| ------------------ | -------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client`           | `memjs.Client` | _(required)_ | A configured memjs client instance.                                                                                                            |
+| `prefix`           | `string`       | `""`         | Key prefix for infrastructure-level isolation.                                                                                                 |
+| `defaultTtlMs`     | `number`       | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. |
+| `maxTtlMs`         | `number`       | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.              |
+| `allowGlobalFlush` | `boolean`      | `false`      | Permits `clear()`/`flushAll()`, which erase the whole server. Without it they throw.                                                           |
 
-> **Warning:** memcached has no way to enumerate or delete keys by prefix, so `clear()` and `flushAll()` both call `flush` — wiping **the entire memcached server**, including keys written by other applications and other `MemcacheAdapter` prefixes. Avoid calling them in shared environments.
+> **Warning:** memcached has no way to enumerate or delete keys by prefix, so `clear()` and `flushAll()` can only `flush` — wiping **the entire memcached server**, including keys written by other applications and other `MemcacheAdapter` prefixes. Both throw unless the adapter was created with `allowGlobalFlush: true`. Do not set it in shared environments.
 
 ### Client Timeouts
 
@@ -82,7 +83,7 @@ Error: memcache does not support key enumeration. Override keys() to enable.
 
 ### No Namespace-Scoped Clear
 
-Memcached has no concept of namespaces at the protocol level. Both `clear()` and `flushAll()` call `client.flush()`, which erases **all data** in the Memcached instance.
+Memcached has no concept of namespaces at the protocol level. Both `clear()` and `flushAll()` call `client.flush()`, which erases **all data** in the Memcached instance, so they throw unless you pass `allowGlobalFlush: true`. To drop one group of entries, delete the keys you know with `mdel()`, or put a version in the `prefix` and change it.
 
 ### Key Length
 
@@ -90,4 +91,4 @@ Memcached rejects keys longer than **250 bytes**. The limit applies to the full 
 
 ## Batch Operations
 
-Memcached does not have native multi-key operations. The adapter uses the `BaseCacheAdapter` defaults, which execute individual `get`/`set`/`delete` calls in parallel via `Promise.allSettled`.
+Memcached does not have native multi-key operations. The adapter uses the `BaseCacheAdapter` defaults, which execute individual `get`/`set`/`delete` calls, at most 32 at a time.

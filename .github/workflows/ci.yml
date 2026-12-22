@@ -423,8 +423,8 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}
 
-  # The git hooks scan for secrets only where gitleaks is installed, and on a
-  # new branch only the last commit. This scans the whole history.
+  # The git hooks scan for secrets only where gitleaks is installed. This scans
+  # the whole history.
   gitleaks:
     name: gitleaks
     runs-on: ubuntu-latest

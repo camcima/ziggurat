@@ -4,18 +4,38 @@
 
 ### ⚠ BREAKING CHANGES
 
-* MemcacheAdapter clear()/flushAll() throw without
-  allowGlobalFlush, maxKeys evicts instead of refusing new keys, a NaN or
-  infinite ttlMs throws, backfill events fire after the copy succeeds, and
-  writing undefined emits no event.
+* **Memcache `clear()` and `flushAll()` throw by default.** Memcached can only erase the whole server, including other applications' keys. Pass `allowGlobalFlush: true` to `MemcacheAdapter` if that is what you want.
+* **`MemoryAdapter` `maxKeys` evicts instead of refusing.** When it is reached, a new key now removes expired entries first, then the least recently used one. Before, the write of the new key failed.
+* **A `NaN` or infinite `ttlMs` throws a `TypeError`** from `set()`, `mset()` and `wrap()`, and from `@Cached()` when the class is defined. For no expiration, omit it.
+
+### Behavior changes
+
+These changes alter what callers and custom adapters can observe:
+
+* **Reads no longer restore deleted values.** A `get`, `mget` or `wrap` that overlaps a `set` or `delete` of the same key on the same manager still returns what it read, but no longer copies it into the faster layers.
+* **`wrap()` calls that would wait on themselves run their factory.** A factory that called `wrap()` for its own key, directly or through other keys or managers, used to hang forever.
+* **`backfill` events report finished copies.** They fire after the writes settle, and `targetLayerNames` lists only the layers that accepted the copy. The OTel backfill counter follows.
+* **Writing `undefined` emits no event.** Nothing was stored before either, but a `set` event was emitted. `mset` events count only the entries that were written.
+* **Batch `error` events shorten `key`.** It names at most 10 keys; the new `keys` array holds all of them.
+* **`CacheManager.close()` waits for background work**, for at most 5 seconds, before disposing the layers. Set `drainTimeoutMs` to change the limit.
+* **Redis and Memcache skip values JSON cannot represent.** Writing a function or symbol is now a no-op that leaves the existing value in place, as on the other adapters, instead of overwriting it with an entry that reads as a miss.
+* **SQLite reads do not wait for other writers.** If the database is locked or read-only, an expired or corrupt row found by a read is left for later instead of blocking or failing the read. `has()`, `getTtl()` and `keys()` now also find values nested more than 1,000 levels deep, as `get()` already did.
+* **OTel metrics have new attributes:** `cache.layer_index` on hits and errors, and `cache.source_layer_index` on backfills. They tell apart layers of the same type, which are now separate time series.
+* **`node-cache` is no longer a dependency.** `@ziggurat-cache/core` has no runtime dependencies.
+* **Adapters accept compatible `core` versions.** The other packages now depend on `@ziggurat-cache/core` as `^0.8.0` instead of one exact version ([#122](https://github.com/camcima/ziggurat/issues/122)).
+
+### Features
+
+* **redis:** support Redis Cluster. Pass an ioredis `Cluster` as `client`, without a cast. Previously batches and `clear()` failed on a cluster ([#129](https://github.com/camcima/ziggurat/issues/129))
+* **core:** `strictWrites: 'all'` throws when any layer fails a write, not only when every layer does ([#129](https://github.com/camcima/ziggurat/issues/129))
+* **core:** `stampede.maxJoinAgeMs` stops new callers from joining a `wrap()` that has been running too long ([#129](https://github.com/camcima/ziggurat/issues/129))
+* **core:** export `encodeCacheEntry()`, the counterpart of `decodeCacheEntry()`, for custom adapters; add `MemoryAdapter.size` ([#129](https://github.com/camcima/ziggurat/issues/129))
+* **sqlite:** `configureConnection: false` leaves the connection's journal mode, synchronous and busy timeout settings alone ([#129](https://github.com/camcima/ziggurat/issues/129))
 
 ### Bug Fixes
 
-* resolve the December 2026 architecture review findings ([#129](https://github.com/camcima/ziggurat/issues/129)) ([232e53b](https://github.com/camcima/ziggurat/commit/232e53b9200b0df6887a24b287685112dc16ee81)), references [#126](https://github.com/camcima/ziggurat/issues/126) [#127](https://github.com/camcima/ziggurat/issues/127)
-
-### Documentation
-
-* 0.7.0 behavior changes in the changelog ([#120](https://github.com/camcima/ziggurat/issues/120)) ([f952537](https://github.com/camcima/ziggurat/commit/f952537e836e944437f82122a97bcdf5f73c1615))
+* **core:** a layer that throws synchronously no longer stops the write to the other layers ([#129](https://github.com/camcima/ziggurat/issues/129))
+* **docs:** the custom SQLite adapter example opened a temporary database instead of the given file ([#129](https://github.com/camcima/ziggurat/issues/129))
 
 ## [0.7.0](https://github.com/camcima/ziggurat/compare/v0.6.0...v0.7.0) (2026-12-04)
 

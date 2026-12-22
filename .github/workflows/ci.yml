@@ -366,7 +366,7 @@ jobs:
       - name: Run redis cluster functional tests
         run: pnpm test:functional:redis-cluster
         env:
-          REDIS_CLUSTER_URL: redis://localhost:7001
+          REDIS_CLUSTER_URL: redis://127.0.0.1:7001
 
   # The lockfile holds the newest major of each peer; this runs the adapter
   # suites against the oldest major the packages still accept.

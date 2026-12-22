@@ -4,7 +4,7 @@ import { CacheManager } from '@ziggurat-cache/core';
 import { runAdapterContractTests } from '../../../core/tests/contract/adapter-contract.test.js';
 import { RedisAdapter } from '../../src/redis-adapter.js';
 
-// One node of a cluster with at least two masters, e.g. redis://localhost:7001
+// One node of a cluster with at least two masters, e.g. redis://127.0.0.1:7001
 const REDIS_CLUSTER_URL = process.env.REDIS_CLUSTER_URL;
 if (!REDIS_CLUSTER_URL) {
   throw new Error('REDIS_CLUSTER_URL is not set (see .env.example)');

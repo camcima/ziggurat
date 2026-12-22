@@ -453,7 +453,7 @@ export MEMCACHE_URL=localhost:11211
 pnpm test:functional:memcache
 
 # Redis Cluster (any one node of a cluster with at least two masters)
-export REDIS_CLUSTER_URL=redis://localhost:7001
+export REDIS_CLUSTER_URL=redis://127.0.0.1:7001
 pnpm test:functional:redis-cluster
 
 # SQLite (no external service needed)

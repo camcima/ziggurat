@@ -46,7 +46,11 @@ services:
     profiles:
       - redis-cluster
     healthcheck:
-      test: ['CMD-SHELL', 'redis-cli -p 7001 cluster info | grep -q cluster_state:ok']
+      test:
+        [
+          'CMD-SHELL',
+          'for p in 7001 7002 7003; do redis-cli -p $$p cluster info | grep -q cluster_state:ok || exit 1; done',
+        ]
       interval: 2s
       timeout: 3s
       retries: 15

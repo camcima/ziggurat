@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.0](https://github.com/camcima/ziggurat/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+### ⚠ BREAKING CHANGES
+
+* MemcacheAdapter clear()/flushAll() throw without
+  allowGlobalFlush, maxKeys evicts instead of refusing new keys, a NaN or
+  infinite ttlMs throws, backfill events fire after the copy succeeds, and
+  writing undefined emits no event.
+
+### Bug Fixes
+
+* resolve the December 2026 architecture review findings ([#129](https://github.com/camcima/ziggurat/issues/129)) ([232e53b](https://github.com/camcima/ziggurat/commit/232e53b9200b0df6887a24b287685112dc16ee81)), references [#126](https://github.com/camcima/ziggurat/issues/126) [#127](https://github.com/camcima/ziggurat/issues/127)
+
+### Documentation
+
+* 0.7.0 behavior changes in the changelog ([#120](https://github.com/camcima/ziggurat/issues/120)) ([f952537](https://github.com/camcima/ziggurat/commit/f952537e836e944437f82122a97bcdf5f73c1615))
+
 ## [0.7.0](https://github.com/camcima/ziggurat/compare/v0.6.0...v0.7.0) (2026-12-04)
 
 ### Behavior changes

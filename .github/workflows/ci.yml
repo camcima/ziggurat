@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [22, 24]
+        node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -187,12 +187,12 @@ jobs:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: javascript-typescript
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: '/language:javascript-typescript'
 
@@ -211,7 +211,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['22', '24']
+        node-version: ['22', '24', '26']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -334,6 +334,115 @@ jobs:
       - name: Run sqlite functional tests
         run: pnpm test:functional:sqlite
 
+  # A real three-master cluster: pipelines, multi-key commands and SCAN all
+  # behave differently there, and a single Redis cannot show it.
+  functional-redis-cluster:
+    name: functional (redis cluster)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Start the cluster
+        run: docker compose --profile redis-cluster up -d --wait
+
+      - name: Run redis cluster functional tests
+        run: pnpm test:functional:redis-cluster
+        env:
+          REDIS_CLUSTER_URL: redis://localhost:7001
+
+  # The lockfile holds the newest major of each peer; this runs the adapter
+  # suites against the oldest major the packages still accept.
+  oldest-peers:
+    name: oldest peers (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: redis
+            peers: ioredis@5
+          - package: sqlite
+            peers: better-sqlite3@11
+          - package: nestjs
+            peers: '@nestjs/common@10 @nestjs/core@10 @nestjs/testing@10 reflect-metadata@0.1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      # PEERS is split on purpose: it holds one or more package specs.
+      - name: Install the oldest supported peers
+        run: pnpm --filter "@ziggurat-cache/$PACKAGE" add -D $PEERS
+        env:
+          PACKAGE: ${{ matrix.package }}
+          PEERS: ${{ matrix.peers }}
+
+      # `pnpm add` leaves the newly installed native module unbuilt.
+      - name: Build the native module
+        if: matrix.package == 'sqlite'
+        run: pnpm rebuild -r better-sqlite3
+
+      - name: Type check and test
+        run: |
+          pnpm --filter "@ziggurat-cache/$PACKAGE" typecheck
+          pnpm --filter "@ziggurat-cache/$PACKAGE" test
+        env:
+          PACKAGE: ${{ matrix.package }}
+
+  # The git hooks scan for secrets only where gitleaks is installed, and on a
+  # new branch only the last commit. This scans the whole history.
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # Not tracked by Dependabot: bump the digest by hand (check quarterly).
+      # gitleaks:v8.30.1
+      - name: Scan the git history
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git --no-banner --redact /repo
+
   semgrep:
     name: semgrep
     runs-on: ubuntu-latest
@@ -367,6 +476,9 @@ jobs:
       - compat
       - functional
       - functional-sqlite
+      - functional-redis-cluster
+      - oldest-peers
+      - gitleaks
       - semgrep
     runs-on: ubuntu-latest
     timeout-minutes: 5

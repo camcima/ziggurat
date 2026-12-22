@@ -39,6 +39,6 @@ function createMockMemjsClient(): Client {
 // Skip keys test — Memcached protocol does not support key enumeration
 runAdapterContractTests(
   'MemcacheAdapter',
-  () => new MemcacheAdapter({ client: createMockMemjsClient() }),
+  () => new MemcacheAdapter({ client: createMockMemjsClient(), allowGlobalFlush: true }),
   { supportsKeys: false },
 );

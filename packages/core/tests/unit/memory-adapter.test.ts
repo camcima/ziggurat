@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import NodeCache from 'node-cache';
 import { MemoryAdapter } from '../../src/memory-adapter.js';
 
 describe('MemoryAdapter', () => {
@@ -222,74 +221,74 @@ describe('MemoryAdapter', () => {
   });
 
   describe('eviction controls', () => {
-    it('rejects set beyond maxKeys', async () => {
+    it('evicts the least recently used entry at maxKeys', async () => {
       const a = new MemoryAdapter({ maxKeys: 2 });
       await a.set('k1', 'v1');
       await a.set('k2', 'v2');
-      await expect(a.set('k3', 'v3')).rejects.toThrow();
+      await a.get('k1'); // k2 is now the least recently used
+      await a.set('k3', 'v3');
+      expect((await a.keys()).sort()).toEqual(['k1', 'k3']);
     });
 
-    it('allows overwriting an existing key at maxKeys capacity', async () => {
+    it('counts a write, but not has() or getTtl(), as use', async () => {
       const a = new MemoryAdapter({ maxKeys: 2 });
       await a.set('k1', 'v1');
       await a.set('k2', 'v2');
-      await expect(a.set('k1', 'v1-updated')).resolves.toBeUndefined();
+      await a.set('k1', 'v1-updated');
+      await a.has('k2');
+      await a.getTtl('k2');
+      await a.set('k3', 'v3');
+      expect((await a.keys()).sort()).toEqual(['k1', 'k3']);
       expect((await a.get('k1'))?.value).toBe('v1-updated');
-      await expect(a.set('k3', 'v3')).rejects.toThrow();
     });
 
-    it('reclaims expired entries before refusing a new key at maxKeys', async () => {
+    it('overwriting a key at capacity evicts nothing', async () => {
+      const a = new MemoryAdapter({ maxKeys: 2 });
+      await a.set('k1', 'v1');
+      await a.set('k2', 'v2');
+      await a.set('k2', 'v2-updated');
+      expect((await a.keys()).sort()).toEqual(['k1', 'k2']);
+    });
+
+    it('drops an expired entry before evicting a live one', async () => {
       vi.useFakeTimers();
       try {
-        const a = new MemoryAdapter({ maxKeys: 2 });
-        await a.set('k1', 'v1', 100);
-        await a.set('k2', 'v2', 100);
+        const a = new MemoryAdapter({ maxKeys: 3 });
+        await a.set('live', 'v');
+        await a.set('live2', 'v');
+        await a.set('expired', 'v', 100);
         vi.advanceTimersByTime(200);
-        // Both entries expired but were never read; they must not hold the cap.
-        await expect(a.set('k3', 'v3')).resolves.toBeUndefined();
-        await expect(a.set('k4', 'v4')).resolves.toBeUndefined();
-        expect((await a.keys()).sort()).toEqual(['k3', 'k4']);
-        // The cap still applies to live entries.
-        await expect(a.set('k5', 'v5')).rejects.toThrow();
+        await a.set('new', 'v');
+        expect((await a.keys()).sort()).toEqual(['live', 'live2', 'new']);
       } finally {
         vi.useRealTimers();
       }
     });
 
-    it('deleting a prototype-named key never frees capacity', async () => {
-      const a = new MemoryAdapter({ maxKeys: 2 });
-      for (let i = 0; i < 5; i++) await a.delete('constructor');
-      await a.set('k1', 'v1');
-      await a.set('k2', 'v2');
-      await expect(a.set('k3', 'v3')).rejects.toThrow();
-    });
-
-    it('rewriting a prototype-named key never frees capacity', async () => {
-      const a = new MemoryAdapter({ maxKeys: 2 });
-      for (let i = 0; i < 5; i++) await a.set('toString', i);
-      await a.set('k1', 'v1');
-      await expect(a.set('k2', 'v2')).rejects.toThrow();
-    });
-
-    it('does not sweep the keyspace when no entry can have expired', async () => {
+    it('reclaims expired entries as it writes, without a timer', async () => {
       vi.useFakeTimers();
-      const keysSpy = vi.spyOn(NodeCache.prototype, 'keys');
       try {
-        const a = new MemoryAdapter({ maxKeys: 2 });
-        await a.set('permanent', 'v');
-        await a.set('long', 'v', 60_000);
-        vi.advanceTimersByTime(1000);
-        for (let i = 0; i < 3; i++) {
-          await expect(a.set(`new${String(i)}`, 'v')).rejects.toThrow();
-        }
-        expect(keysSpy).not.toHaveBeenCalled();
-
-        // Once the TTL entry is due, the next admission reclaims it.
-        vi.advanceTimersByTime(60_000);
-        await expect(a.set('fresh', 'v')).resolves.toBeUndefined();
-        expect((await a.keys()).sort()).toEqual(['fresh', 'permanent']);
+        const a = new MemoryAdapter();
+        for (let i = 0; i < 1000; i++) await a.set(`old${String(i)}`, i, 10);
+        vi.advanceTimersByTime(20);
+        for (let i = 0; i < 1000; i++) await a.set(`new${String(i)}`, i, 60_000);
+        expect(a.size).toBeLessThanOrEqual(1000);
       } finally {
-        keysSpy.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('has() and getTtl() free an expired entry they find', async () => {
+      vi.useFakeTimers();
+      try {
+        const a = new MemoryAdapter();
+        await a.set('a', 'v', 10);
+        await a.set('b', 'v', 10);
+        vi.advanceTimersByTime(20);
+        expect(await a.has('a')).toBe(false);
+        expect(await a.getTtl('b')).toEqual({ kind: 'missing' });
+        expect(a.size).toBe(0);
+      } finally {
         vi.useRealTimers();
       }
     });
@@ -324,8 +323,7 @@ describe('MemoryAdapter', () => {
         const a = new MemoryAdapter({ checkPeriodMs: 1000 });
         await a.set('k', 'v', 500);
         vi.advanceTimersByTime(2000);
-        // node-cache's internal key count drops once the periodic check runs
-        expect(await a.keys()).toHaveLength(0);
+        expect(a.size).toBe(0);
         a.close();
       } finally {
         vi.useRealTimers();
@@ -399,5 +397,21 @@ describe('MemoryAdapter', () => {
       const entry = await a.get<{ n: number }>('k');
       expect(entry?.value).toBe(obj);
     });
+  });
+
+  it('keeps reclaiming expired entries on later passes over the map', async () => {
+    vi.useFakeTimers();
+    try {
+      const adapter = new MemoryAdapter();
+      for (let round = 0; round < 3; round++) {
+        for (let i = 0; i < 20; i++) await adapter.set(`r${String(round)}-${String(i)}`, i, 100);
+        vi.advanceTimersByTime(101);
+        // Overwrites add no entries, but sweep a little each time.
+        for (let i = 0; i < 40; i++) await adapter.set('live', i);
+        expect(adapter.size).toBe(1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,4 +1,3 @@
-import NodeCache from 'node-cache';
 import type { CacheEntry, MemoryAdapterOptions, TtlResult } from './types.js';
 import { BaseCacheAdapter } from './base-cache-adapter.js';
 import { parseCachedJson } from './parse-cached-json.js';
@@ -12,29 +11,39 @@ function stringifyOrUndefined(value: unknown): string | undefined {
   return JSON.stringify(value);
 }
 
-/**
- * node-cache keeps entries in a plain object and probes it with
- * `data[key] != null`, which resolves names like "toString" or "__proto__"
- * through Object.prototype, and its getTtl() treats "" as invalid. Prefixing
- * every key makes each stored name a non-empty own property.
- */
-const KEY_PREFIX = 'k:';
-
-function storeKey(key: string): string {
-  return KEY_PREFIX + key;
+interface StoredEntry {
+  /** The value itself, or its JSON text in "json" mode. */
+  readonly stored: unknown;
+  readonly expiresAt: number | null;
 }
+
+/**
+ * Entries each write inspects for expiry. Two per write outpaces the one
+ * entry a write can add, so expired entries cannot accumulate without bound.
+ */
+const SWEEP_STEPS_PER_WRITE = 2;
+
+/** Least time between full sweeps at capacity, so they stay rare under load. */
+const FULL_SWEEP_INTERVAL_MS = 1000;
+
+/** Longest delay setInterval accepts; anything larger fires immediately. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 
 export class MemoryAdapter extends BaseCacheAdapter {
   readonly name = 'memory';
-  private readonly cache: NodeCache;
+  /** Insertion order is recency order (oldest first) when maxKeys is set. */
+  private readonly entries = new Map<string, StoredEntry>();
   private readonly serialization: 'reference' | 'json';
   private readonly maxKeys?: number;
+  private sweepTimer?: ReturnType<typeof setInterval>;
+  /** Where the incremental sweep resumes. A Map iterator stays valid across writes. */
+  private sweepCursor = this.entries.entries();
   /**
    * Lower bound on the earliest expiry of any stored entry (Infinity when no
-   * entry has a TTL). Admission at capacity sweeps the keyspace only once
-   * this has passed, so a cap full of live entries costs O(1) per rejection.
+   * entry has a TTL), so a cap full of live entries is never swept.
    */
   private nextExpiryAt = Number.POSITIVE_INFINITY;
+  private lastFullSweepAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: MemoryAdapterOptions = {}) {
     super(options);
@@ -54,17 +63,27 @@ export class MemoryAdapter extends BaseCacheAdapter {
     }
     this.serialization = options.serialization ?? 'reference';
     this.maxKeys = options.maxKeys;
-    this.cache = new NodeCache({
-      stdTTL: 0,
-      checkperiod: options.checkPeriodMs !== undefined ? options.checkPeriodMs / 1000 : 0,
-      useClones: false,
-      maxKeys: options.maxKeys ?? -1,
-    });
+    if (options.checkPeriodMs !== undefined && options.checkPeriodMs > 0) {
+      this.sweepTimer = setInterval(
+        () => {
+          this.reclaimExpired();
+        },
+        Math.min(options.checkPeriodMs, MAX_TIMER_MS),
+      );
+      // The sweep alone must not keep the process alive.
+      this.sweepTimer.unref();
+    }
+  }
+
+  /** Entries held in memory, including expired ones not reclaimed yet. */
+  get size(): number {
+    return this.entries.size;
   }
 
   /** Stop the periodic expiry-check timer (no-op when checkPeriodMs is unset). */
   close(): void {
-    this.cache.close();
+    clearInterval(this.sweepTimer);
+    this.sweepTimer = undefined;
   }
 
   /** Stop the periodic expiry-check timer, as close() does. */
@@ -73,19 +92,31 @@ export class MemoryAdapter extends BaseCacheAdapter {
     this.close();
   }
 
+  /** The live entry under key; an expired one is dropped and reads as absent. */
+  private live(key: string): StoredEntry | undefined {
+    const entry = this.entries.get(key);
+    if (entry === undefined) return undefined;
+    if (entry.expiresAt !== null && Date.now() >= entry.expiresAt) {
+      this.entries.delete(key);
+      return undefined;
+    }
+    return entry;
+  }
+
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async get<T>(key: string): Promise<CacheEntry<T> | null> {
-    const k = storeKey(key);
-    const raw = this.cache.get<unknown>(k);
-    if (raw === undefined) return null;
-
+    const entry = this.live(key);
+    if (entry === undefined) return null;
+    if (this.maxKeys !== undefined) {
+      // Re-insert at the end: most recently used.
+      this.entries.delete(key);
+      this.entries.set(key, entry);
+    }
     const value =
-      this.serialization === 'json' ? (parseCachedJson(raw as string) as T) : (raw as T);
-    const ttl = this.cache.getTtl(k);
-    return {
-      value,
-      expiresAt: ttl === 0 || ttl === undefined ? null : ttl,
-    };
+      this.serialization === 'json'
+        ? (parseCachedJson(entry.stored as string) as T)
+        : (entry.stored as T);
+    return { value, expiresAt: entry.expiresAt };
   }
 
   // oxlint-disable-next-line typescript/no-unnecessary-type-parameters, typescript/require-await -- public generic API with an async body over a synchronous backend
@@ -96,7 +127,7 @@ export class MemoryAdapter extends BaseCacheAdapter {
     const effectiveTtl = this.resolveTtl(ttlMs);
     // ttlMs <= 0 means already expired: remove any existing value rather than leave it readable
     if (effectiveTtl !== undefined && effectiveTtl <= 0) {
-      this.cache.del(storeKey(key));
+      this.entries.delete(key);
       return;
     }
     let stored: unknown = value;
@@ -107,85 +138,78 @@ export class MemoryAdapter extends BaseCacheAdapter {
       if (serialized === undefined) return;
       stored = serialized;
     }
-    const k = storeKey(key);
-    // node-cache rejects ANY set at capacity, even overwrites of existing
-    // keys; delete first so existing keys can always be refreshed.
-    if (this.maxKeys !== undefined) {
-      if (this.cache.has(k)) {
-        this.cache.del(k);
-      } else if (this.cache.getStats().keys >= this.maxKeys && Date.now() >= this.nextExpiryAt) {
-        // node-cache counts expired-but-unread entries against maxKeys and
-        // only reclaims one when that exact key is read, so without a sweep
-        // a cap filled by short-lived keys would reject every new key until
-        // restart. Reclaim them before admitting this one; set() still
-        // throws if the cap is genuinely full of live entries. Skipped until
-        // some entry can actually have expired (see nextExpiryAt).
-        this.reclaimExpired();
-      }
+    const expiresAt = effectiveTtl === undefined ? null : Date.now() + effectiveTtl;
+    if (!this.entries.delete(key)) this.makeRoom();
+    this.entries.set(key, { stored, expiresAt });
+    if (expiresAt !== null) this.nextExpiryAt = Math.min(this.nextExpiryAt, expiresAt);
+    this.sweepSome();
+  }
+
+  /** Admit one new key under maxKeys: expired entries go first, then the least recently used. */
+  private makeRoom(): void {
+    if (this.maxKeys === undefined || this.entries.size < this.maxKeys) return;
+    const now = Date.now();
+    if (now >= this.nextExpiryAt && now - this.lastFullSweepAt >= FULL_SWEEP_INTERVAL_MS) {
+      this.lastFullSweepAt = now;
+      this.reclaimExpired();
+      if (this.entries.size < this.maxKeys) return;
     }
-    if (effectiveTtl !== undefined) {
-      this.cache.set(k, stored, effectiveTtl / 1000);
-      this.nextExpiryAt = Math.min(this.nextExpiryAt, Date.now() + effectiveTtl);
-    } else {
-      this.cache.set(k, stored, 0);
+    for (const oldest of this.entries.keys()) {
+      this.entries.delete(oldest);
+      return;
     }
   }
 
-  /**
-   * Drop every expired entry (node-cache's has() deletes one it finds
-   * expired) and recompute nextExpiryAt from the survivors.
-   */
+  /** Inspect the next few entries, so expired ones are freed without a timer. */
+  private sweepSome(): void {
+    if (Date.now() < this.nextExpiryAt) return;
+    for (let i = 0; i < SWEEP_STEPS_PER_WRITE; i++) {
+      const next = this.sweepCursor.next();
+      if (next.done === true) {
+        this.sweepCursor = this.entries.entries();
+        return;
+      }
+      this.live(next.value[0]);
+    }
+  }
+
+  /** Drop every expired entry and recompute nextExpiryAt from the survivors. */
   private reclaimExpired(): void {
     let next = Number.POSITIVE_INFINITY;
-    for (const k of this.cache.keys()) {
-      if (!this.cache.has(k)) continue;
-      const ttl = this.cache.getTtl(k);
-      if (ttl !== undefined && ttl !== 0 && ttl < next) next = ttl;
+    for (const key of this.entries.keys()) {
+      const expiresAt = this.live(key)?.expiresAt;
+      if (typeof expiresAt === 'number' && expiresAt < next) next = expiresAt;
     }
     this.nextExpiryAt = next;
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async delete(key: string): Promise<void> {
-    this.cache.del(storeKey(key));
+    this.entries.delete(key);
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async clear(): Promise<void> {
-    this.cache.flushAll();
+    this.entries.clear();
     this.nextExpiryAt = Number.POSITIVE_INFINITY;
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async has(key: string): Promise<boolean> {
-    return this.cache.has(storeKey(key));
+    return this.live(key) !== undefined;
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async getTtl(key: string): Promise<TtlResult> {
-    const k = storeKey(key);
-    if (!this.cache.has(k)) return { kind: 'missing' };
-    const ttl = this.cache.getTtl(k);
-    if (ttl === undefined) return { kind: 'missing' };
-    if (ttl === 0) return { kind: 'permanent' };
-    return { kind: 'expiring', ttlMs: Math.max(0, ttl - Date.now()) };
+    const entry = this.live(key);
+    if (entry === undefined) return { kind: 'missing' };
+    if (entry.expiresAt === null) return { kind: 'permanent' };
+    return { kind: 'expiring', ttlMs: Math.max(0, entry.expiresAt - Date.now()) };
   }
 
   // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
   async keys(): Promise<string[]> {
-    // node-cache's keys() lists raw storage, including entries whose TTL has
-    // passed but which nothing has read since. has() runs node-cache's expiry
-    // check, so this agrees with get()/has() and reclaims the expired slots
-    // (which otherwise count against maxKeys).
-    return this.cache
-      .keys()
-      .filter((k) => this.cache.has(k))
-      .map((k) => k.slice(KEY_PREFIX.length));
-  }
-
-  // oxlint-disable-next-line typescript/require-await -- async on purpose: a synchronous body still returns a promise, and a throw becomes a rejection, as the async CacheAdapter contract expects
-  async flushAll(): Promise<void> {
-    this.cache.flushAll();
-    this.nextExpiryAt = Number.POSITIVE_INFINITY;
+    this.reclaimExpired();
+    return [...this.entries.keys()];
   }
 }

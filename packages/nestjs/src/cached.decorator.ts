@@ -9,6 +9,11 @@ export interface CachedDecoratorOptions {
 }
 
 export function Cached(options: CachedDecoratorOptions): MethodDecorator {
+  if (options.ttlMs !== undefined && !Number.isFinite(options.ttlMs)) {
+    throw new TypeError(
+      `@Cached() ttlMs must be a finite number of milliseconds (received ${String(options.ttlMs)}).`,
+    );
+  }
   const injectCacheManager = Inject(CACHE_MANAGER);
 
   return (target: object, propertyKey: string | symbol, descriptor: PropertyDescriptor) => {

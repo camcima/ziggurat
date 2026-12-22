@@ -219,7 +219,7 @@ await cache.wrap('user:42', () => db.users.findById(42));
 cleanup();
 ```
 
-This records counters (`ziggurat.cache.hit`, `ziggurat.cache.miss`, `ziggurat.cache.error`, etc.) and histograms (`ziggurat.cache.duration`, `ziggurat.cache.wrap.factory_duration`) with attributes like `cache.layer` and `cache.operation`. See the [API Reference](api-reference.md#zigguratolel) for the full list.
+This records counters (`ziggurat.cache.hit`, `ziggurat.cache.miss`, `ziggurat.cache.error`, etc.) and histograms (`ziggurat.cache.duration`, `ziggurat.cache.wrap.factory_duration`) with attributes like `cache.layer`, `cache.layer_index` (which tells apart layers of the same type) and `cache.operation`. See the [API Reference](api-reference.md#zigguratolel) for the full list.
 
 ### Monitoring Without OTel
 
@@ -330,6 +330,22 @@ const cache = new CacheManager({ layers, strictWrites: true });
 
 A write that succeeds on at least one layer does not throw — and does not guarantee the next read returns the new value. Reads go to layers in order, so if L1 failed the write while L2 accepted it, L1's older entry keeps answering until it expires or is overwritten. Watch `"error"` events for partial write failures.
 
+When a stale answer is worse than an error, use `strictWrites: 'all'`. The call then throws if **any** layer fails, and its error's `errors` lists the reasons. The other layers have still applied the write, so repeat the whole call rather than undoing it:
+
+```ts
+const cache = new CacheManager({ layers, strictWrites: 'all' });
+
+async function invalidate(key: string, attempts = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await cache.delete(key); // safe to repeat
+    } catch (error) {
+      if (i === attempts) throw error; // some layer may still hold the old value
+    }
+  }
+}
+```
+
 ## Miss latency and `wrapWrites`
 
 By default `wrap()` resolves only after the computed value has been written to every layer, so a read issued right after it sees the value — as long as those writes succeeded, the entry has not expired, and no concurrent `set`/`delete` replaced it. The cost is that a slow layer adds its full write latency to every miss — and to every caller coalesced onto that miss. A Redis instance that is degraded rather than down is the case that hurts: it accepts writes, slowly, and each `wrap()` miss waits for them.
@@ -345,15 +361,22 @@ const cache = new CacheManager({
 
 The trade-off is a brief window where `wrap()` has returned but the value is not cached yet, so a request arriving inside that window recomputes it. Write failures still surface as `"error"` events either way. Keep the default when correctness depends on read-your-write behavior (a `wrap()` immediately followed by a `get()` on the same key); choose `"background"` when miss latency matters more.
 
+On shutdown, call `await cache.close()` before closing the clients: it waits up to 5 seconds (`drainTimeoutMs`) for background writes and backfills to finish.
+
 ## Value fidelity across layers
 
-`MemoryAdapter` stores live references by default, while the Redis, SQLite, and Memcache adapters JSON round-trip values. A `Date` survives an L1 hit but comes back as an ISO string when L2 serves the same key. If you cache rich types in a multi-layer setup, either store plain JSON-safe data or set `new MemoryAdapter({ serialization: "json" })` for consistent shapes (this also prevents callers from mutating cached objects in place). Note that in `json` mode, non-serializable values (functions, circular references) throw at `set()` time and `undefined` is not stored.
+`MemoryAdapter` stores live references by default, while the Redis, SQLite, and Memcache adapters JSON round-trip values. A `Date` survives an L1 hit but comes back as an ISO string when L2 serves the same key. If you cache rich types in a multi-layer setup, either store plain JSON-safe data or set `new MemoryAdapter({ serialization: "json" })` for consistent shapes (this also prevents callers from mutating cached objects in place). In `json` mode, as in the other JSON adapters, a value JSON has no form for (`undefined`, a function, a symbol) is not stored, and one it rejects (a circular reference, a `BigInt`) fails the write on that layer.
+
+Two consequences to keep in mind with the default `"reference"` mode:
+
+- `wrap()` returns the factory's own value on a miss, and a JSON copy of it when a JSON layer answers later. Code that calls `user.createdAt.getTime()` therefore works on the miss and fails on the hit. Have the factory return JSON-safe data so both look the same.
+- Callers coalesced onto one `wrap()`, and every L1 hit after it, receive the **same object**. Treat cached values as read-only.
 
 ## Memory Management
 
 ### TTL-Based Expiration
 
-The `MemoryAdapter` uses TTL-based expiration via `node-cache`. Set `defaultTtlMs` on the adapter to automatically expire entries:
+The `MemoryAdapter` uses TTL-based expiration. Set `defaultTtlMs` on the adapter to automatically expire entries:
 
 ```ts
 new MemoryAdapter({ defaultTtlMs: 30_000 }); // entries expire after 30 seconds
@@ -371,7 +394,7 @@ const userCache = new MemoryAdapter({ defaultTtlMs: 60_000 });
 
 ### Memory growth
 
-- `MemoryAdapter`: expired entries are evicted lazily on access. For write-heavy workloads set `checkPeriodMs` (periodic eviction) and/or `maxKeys`; call `await cache.close()` on shutdown if `checkPeriodMs` is set (`ZigguratModule` does this for you). `maxKeys` is an admission cap, not LRU: once it is full of live entries, new keys are refused (the write fails on that layer and is reported through the `error` event) until entries expire or are deleted.
+- `MemoryAdapter`: expired entries are removed when read, and each write removes a few more. To bound memory, set `maxKeys`: once it is reached, a new key evicts the least recently used entry. Set `checkPeriodMs` to also remove expired entries on a timer, which frees memory when writes stop; call `await cache.close()` on shutdown if `checkPeriodMs` is set (`ZigguratModule` does this for you).
 - `SQLiteAdapter`: expired rows are removed lazily on access. Call `purgeExpired()` periodically in long-running processes.
 
 ## Performance Tips
@@ -429,6 +452,10 @@ pnpm test:functional:redis
 export MEMCACHE_URL=localhost:11211
 pnpm test:functional:memcache
 
+# Redis Cluster (any one node of a cluster with at least two masters)
+export REDIS_CLUSTER_URL=redis://localhost:7001
+pnpm test:functional:redis-cluster
+
 # SQLite (no external service needed)
 pnpm test:functional:sqlite
 ```
@@ -441,6 +468,9 @@ If you don't have backends installed locally, start them via Docker Compose:
 # Start Redis
 docker compose --profile redis up -d
 
+# Start a three-node Redis Cluster
+docker compose --profile redis-cluster up -d --wait
+
 # Start Memcached
 docker compose --profile memcached up -d
 
@@ -450,11 +480,12 @@ cp .env.example .env
 
 # Run functional tests
 pnpm test:functional:redis
+pnpm test:functional:redis-cluster
 pnpm test:functional:memcache
 pnpm test:functional:sqlite
 
 # Stop backends when done
-docker compose --profile redis --profile memcached down
+docker compose --profile redis --profile redis-cluster --profile memcached down
 ```
 
 ### Running All Functional Suites
@@ -463,7 +494,7 @@ docker compose --profile redis --profile memcached down
 pnpm test:functional
 ```
 
-This runs functional tests for all configured backends (Redis, Memcached, SQLite).
+This runs functional tests for all configured backends (Redis, Memcached, SQLite). The Redis Cluster suite is separate.
 
 ### CI Workflow
 

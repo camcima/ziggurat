@@ -29,14 +29,15 @@ const cache = new CacheManager({
 
 ## Configuration
 
-| Property        | Type                | Default            | Description                                                                                                                                                         |
-| --------------- | ------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db`            | `Database.Database` | _(required)_       | A better-sqlite3 database instance.                                                                                                                                 |
-| `tableName`     | `string`            | `"ziggurat_cache"` | Name of the cache table.                                                                                                                                            |
-| `namespace`     | `string`            | `""`               | Namespace for key isolation within the same table.                                                                                                                  |
-| `defaultTtlMs`  | `number`            | _none_             | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer.                      |
-| `maxTtlMs`      | `number`            | _none_             | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.                                   |
-| `busyTimeoutMs` | `number`            | `5000`             | How long a blocked write waits for a competing writer before failing with `SQLITE_BUSY`. Always applied, replacing the connection's own timeout; `0` means no wait. |
+| Property              | Type                | Default            | Description                                                                                                                                                       |
+| --------------------- | ------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db`                  | `Database.Database` | _(required)_       | A better-sqlite3 database instance.                                                                                                                               |
+| `tableName`           | `string`            | `"ziggurat_cache"` | Name of the cache table.                                                                                                                                          |
+| `namespace`           | `string`            | `""`               | Namespace for key isolation within the same table.                                                                                                                |
+| `defaultTtlMs`        | `number`            | _none_             | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer.                    |
+| `maxTtlMs`            | `number`            | _none_             | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this.                                 |
+| `busyTimeoutMs`       | `number`            | `5000`             | How long a blocked write waits for a competing writer before failing with `SQLITE_BUSY`; `0` means no wait. The wait [blocks the event loop](#concurrent-access). |
+| `configureConnection` | `boolean`           | `true`             | Set `journal_mode`, `synchronous` and `busy_timeout` on the connection. With `false` the adapter leaves them alone, and passing `busyTimeoutMs` throws.           |
 
 ## Schema
 
@@ -56,13 +57,21 @@ CREATE TABLE IF NOT EXISTS ziggurat_cache (
 - **Prepared statements** are cached and reused for all operations.
 - Values are stored as JSON text; `expires_at` is a Unix timestamp in milliseconds. Any `"__proto__"` key in a stored value is dropped on read, as with the Redis and Memcache adapters.
 
-The adapter sets `journal_mode = WAL`, `synchronous = NORMAL`, and `busy_timeout` (5s by default) on the database you pass in. WAL mode persists on the database file — use a dedicated database file for the cache if that matters.
+The adapter sets `journal_mode = WAL`, `synchronous = NORMAL`, and `busy_timeout` (5s by default) on the database you pass in. These affect everything that uses the connection, not only the cache: WAL mode persists on the database file, and with `synchronous = NORMAL` a power failure can lose the last commits of any table. Use a dedicated database file for the cache. If the cache has to share one with application data, pass `configureConnection: false` and set the pragmas yourself:
+
+```ts
+db.pragma('journal_mode = WAL');
+db.pragma('busy_timeout = 250');
+const adapter = new SQLiteAdapter({ db, configureConnection: false });
+```
 
 ## Concurrent Access
 
 WAL mode lets readers and a writer work at the same time, and `busyTimeoutMs` makes a blocked writer wait its turn instead of failing immediately with `SQLITE_BUSY`.
 
-Reads clean up as they go: a `get` that finds an expired or unparseable row deletes it. Those deletes are conditional on the row still being the one that was read (still expired, or still holding the same corrupt payload), so a writer that refreshed the key between the read and the delete is never clobbered.
+`better-sqlite3` is synchronous, so that wait **blocks the event loop**: with the default, a competing writer that holds its lock can freeze the whole process for up to 5 seconds per write. If other processes write to the same file and your process serves requests, set a much lower `busyTimeoutMs`; a write that gives up is reported as an `error` event and the value is simply not cached.
+
+Reads clean up as they go: a `get` that finds an expired or unparseable row deletes it. Those deletes are conditional on the row still being the one that was read (still expired, or still holding the same corrupt payload), so a writer that refreshed the key between the read and the delete is never clobbered. They also never wait: if another connection is writing, or the database is read-only, the row is left for a later read or `purgeExpired()`.
 
 ## Namespace Isolation
 

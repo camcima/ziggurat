@@ -18,21 +18,22 @@ new CacheManager(options: CacheManagerOptions)
 
 **`CacheManagerOptions`**:
 
-| Property       | Type                               | Default              | Description                                                                                                                                        |
-| -------------- | ---------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layers`       | `CacheAdapter[]`                   | _(required)_         | Ordered array of cache layers. L1 is index 0 (fastest). Must contain at least one adapter — the constructor throws on an empty array.              |
-| `namespace`    | `string`                           | _none_               | Prefix prepended to all keys as `namespace:key`. Useful for logical grouping.                                                                      |
-| `syncBackfill` | `boolean`                          | `false`              | When `true`, waits for backfill to complete before returning.                                                                                      |
-| `wrapWrites`   | `"await" \| "background"`          | `"await"`            | Whether `wrap()` waits for the computed value to reach every layer before resolving. `"background"` trades read-your-write for lower miss latency. |
-| `strictWrites` | `boolean`                          | `false`              | When `true`, `set`/`mset`/`delete`/`mdel` throw an `AggregateError` if **every** layer fails the write. `wrap()` is unaffected.                    |
-| `stampede`     | `StampedeConfig`                   | `{ coalesce: true }` | Stampede protection configuration.                                                                                                                 |
-| `events`       | `TypedEventEmitter<CacheEventMap>` | _(auto-created)_     | Optional shared event emitter for observability. If omitted, an internal one is created.                                                           |
+| Property       | Type                               | Default              | Description                                                                                                                                                          |
+| -------------- | ---------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layers`       | `CacheAdapter[]`                   | _(required)_         | Ordered array of cache layers. L1 is index 0 (fastest). Must contain at least one adapter — the constructor throws on an empty array.                                |
+| `namespace`    | `string`                           | _none_               | Prefix prepended to all keys as `namespace:key`. Useful for logical grouping.                                                                                        |
+| `syncBackfill` | `boolean`                          | `false`              | When `true`, waits for backfill to complete before returning.                                                                                                        |
+| `wrapWrites`   | `"await" \| "background"`          | `"await"`            | Whether `wrap()` waits for the computed value to reach every layer before resolving. `"background"` trades read-your-write for lower miss latency.                   |
+| `strictWrites` | `boolean \| "all"`                 | `false`              | When `true`, `set`/`mset`/`delete`/`mdel` throw an `AggregateError` if **every** layer fails the write; when `"all"`, if **any** layer does. `wrap()` is unaffected. |
+| `stampede`     | `StampedeConfig`                   | `{ coalesce: true }` | Stampede protection configuration.                                                                                                                                   |
+| `events`       | `TypedEventEmitter<CacheEventMap>` | _(auto-created)_     | Optional shared event emitter for observability. If omitted, an internal one is created.                                                                             |
 
 **`StampedeConfig`**:
 
-| Property   | Type      | Default | Description                                                 |
-| ---------- | --------- | ------- | ----------------------------------------------------------- |
-| `coalesce` | `boolean` | `true`  | Combine concurrent cache misses into a single factory call. |
+| Property       | Type      | Default    | Description                                                                                                    |
+| -------------- | --------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| `coalesce`     | `boolean` | `true`     | Combine concurrent cache misses into a single factory call.                                                    |
+| `maxJoinAgeMs` | `number`  | _no limit_ | Stop joining an operation that has been running this long; the next caller starts a new one. Must be positive. |
 
 #### Methods
 
@@ -96,11 +97,11 @@ await l2.flushAll();
 
 > **Note**: Adapters returned by `getLayers()` do **not** apply the manager's namespace — they expose their raw API.
 
-##### `close(): Promise<void>`
+##### `close(options?: { drainTimeoutMs?: number }): Promise<void>`
 
-Releases what the cache layers started, by calling `dispose()` on every layer whose adapter implements it, such as `MemoryAdapter`'s `checkPeriodMs` timer. Call it when your process or test shuts down; `ZigguratModule` calls it for you on application shutdown.
+Waits for backfills and background `wrap()` writes still in progress, for at most `drainTimeoutMs` (default 5000), then releases what the cache layers started, by calling `dispose()` on every layer whose adapter implements it, such as `MemoryAdapter`'s `checkPeriodMs` timer. Call it when your process or test shuts down; `ZigguratModule` calls it for you on application shutdown.
 
-Every layer is attempted, even if one fails; any failures are then reported together as an `AggregateError`. Clients you passed to an adapter (an ioredis, memjs or better-sqlite3 instance) are **not** closed: you created them, so you close them.
+Every layer is attempted, even if one fails; any failures are then reported together as an `AggregateError`. Clients you passed to an adapter (an ioredis, memjs or better-sqlite3 instance) are **not** closed: you created them, so you close them, after `close()` resolves.
 
 ##### `wrap<T>(key: string, factory: () => Promise<T>, ttlMs?: number): Promise<T>`
 
@@ -112,12 +113,14 @@ const user = await cache.wrap('user:42', async () => db.users.findById(42), 300_
 
 **Behavior**:
 
-1. If coalescing is enabled and a `wrap()` for the same key is already in progress, attach to it (emitting `wrap:coalesce`) and return its result.
+1. If coalescing is enabled and a `wrap()` for the same key is already in progress, attach to it (emitting `wrap:coalesce`) and return its result, unless it is older than `stampede.maxJoinAgeMs` or is itself waiting for this call (see [Nested `wrap()` calls](core-concepts.md#nested-wrap-calls)).
 2. Otherwise, check all layers sequentially (like `get`).
 3. If found, return `entry.value`.
 4. If not found, call the factory, store the result in every layer, and return the value.
 5. If the factory throws, the error propagates to all coalesced callers and the in-flight entry is cleaned up.
 6. If the key is `set`, `delete`d, `mset`, or `mdel`ed while steps 2–4 are in progress, the computed value is still returned but not stored, and later callers start a new operation.
+
+A `ttlMs` that is `NaN` or infinite throws a `TypeError` before anything runs, as it does in `set` and `mset`.
 
 Step 4 waits for every layer to accept the write before resolving. Set `wrapWrites: "background"` on the manager to resolve as soon as the factory does; the writes then settle in the background and failures surface only as `"error"` events.
 
@@ -125,7 +128,7 @@ Step 4 waits for every layer to accept the write before resolving. Set `wrapWrit
 
 Alias for `delete`. Convenience method for developers coming from Redis-style APIs.
 
-##### `mget<T>(keys: string[]): Promise<Map<string, CacheEntry<T>>>`
+##### `mget<T>(keys: readonly string[]): Promise<Map<string, CacheEntry<T>>>`
 
 Batch get across layers with backfill. Missing keys are absent from the returned Map. Layers are queried sequentially with a shrinking remaining set — keys found in L1 are not queried in L2.
 
@@ -135,7 +138,7 @@ entries.get('a')?.value; // number
 entries.has('missing'); // false
 ```
 
-##### `mset<T>(entries: CacheSetEntry<T>[]): Promise<void>`
+##### `mset<T>(entries: readonly CacheSetEntry<T>[]): Promise<void>`
 
 Batch set across all layers with optional per-entry TTL. Writes to all layers in parallel.
 
@@ -146,7 +149,7 @@ await cache.mset([
 ]);
 ```
 
-##### `mdel(keys: string[]): Promise<void>`
+##### `mdel(keys: readonly string[]): Promise<void>`
 
 Batch delete across all layers.
 
@@ -193,20 +196,20 @@ unsub();
 
 **Available events:**
 
-| Event           | Key Fields                                                       | Emitted When                                                                                                                                                     |
-| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hit`           | `key`, `layerName`, `layerIndex`, `durationMs`                   | `get()` finds a value in any layer                                                                                                                               |
-| `miss`          | `key`, `durationMs`                                              | `get()` exhausts all layers                                                                                                                                      |
-| `set`           | `key`, `ttlMs`, `durationMs`                                     | `set()` (or a `wrap()` store) finishes and at least one layer accepted the write; a write every layer rejected emits only `error` events                         |
-| `delete`        | `key`, `durationMs`                                              | `delete()` finishes and at least one layer accepted the delete                                                                                                   |
-| `error`         | `key`, `operation`, `layerName`, `layerIndex`, `error`           | Any layer throws during an operation                                                                                                                             |
-| `backfill`      | `key`, `sourceLayerName`, `sourceLayerIndex`, `targetLayerNames` | A backfill is **scheduled** after a lower-layer hit. Emitted before the writes settle; failures arrive separately as `error` events with `operation: "backfill"` |
-| `wrap:hit`      | `key`, `durationMs`                                              | `wrap()` finds a cached value                                                                                                                                    |
-| `wrap:miss`     | `key`, `durationMs`, `factoryDurationMs`                         | `wrap()` called the factory. Emitted when the call completes: `durationMs` covers lookup, factory, and awaited writes; `factoryDurationMs` the factory alone.    |
-| `wrap:coalesce` | `key`                                                            | `wrap()` joins an in-flight request                                                                                                                              |
-| `mget`          | `keys`, `hitCount`, `missCount`, `durationMs`                    | `mget()` completes                                                                                                                                               |
-| `mset`          | `keyCount`, `durationMs`                                         | `mset()` completes and at least one layer accepted the batch                                                                                                     |
-| `mdel`          | `keyCount`, `durationMs`                                         | `mdel()` completes and at least one layer accepted the batch                                                                                                     |
+| Event           | Key Fields                                                       | Emitted When                                                                                                                                                                     |
+| --------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hit`           | `key`, `layerName`, `layerIndex`, `durationMs`                   | `get()` finds a value in any layer                                                                                                                                               |
+| `miss`          | `key`, `durationMs`                                              | `get()` exhausts all layers                                                                                                                                                      |
+| `set`           | `key`, `ttlMs`, `durationMs`                                     | `set()` (or a `wrap()` store) finishes and at least one layer accepted the write; a write every layer rejected emits only `error` events                                         |
+| `delete`        | `key`, `durationMs`                                              | `delete()` finishes and at least one layer accepted the delete                                                                                                                   |
+| `error`         | `key`, `keys?`, `operation`, `layerName`, `layerIndex`, `error`  | Any layer throws during an operation. For a batch, `keys` holds every key and `key` is a readable label naming at most 10 of them                                                |
+| `backfill`      | `key`, `sourceLayerName`, `sourceLayerIndex`, `targetLayerNames` | A backfill **finished** after a lower-layer hit. `targetLayerNames` lists only the layers that accepted the copy; failures arrive as `error` events with `operation: "backfill"` |
+| `wrap:hit`      | `key`, `durationMs`                                              | `wrap()` finds a cached value                                                                                                                                                    |
+| `wrap:miss`     | `key`, `durationMs`, `factoryDurationMs`                         | `wrap()` called the factory. Emitted when the call completes: `durationMs` covers lookup, factory, and awaited writes; `factoryDurationMs` the factory alone.                    |
+| `wrap:coalesce` | `key`                                                            | `wrap()` joins an in-flight request                                                                                                                                              |
+| `mget`          | `keys`, `hitCount`, `missCount`, `durationMs`                    | `mget()` completes                                                                                                                                                               |
+| `mset`          | `keyCount`, `durationMs`                                         | `mset()` completes and at least one layer accepted the batch                                                                                                                     |
+| `mdel`          | `keyCount`, `durationMs`                                         | `mdel()` completes and at least one layer accepted the batch                                                                                                                     |
 
 All events include an optional `namespace` field when the manager has a namespace configured. `mget` reports its `keys`, `hitCount`, and `missCount` over the deduplicated key set, so repeating a key in one call does not inflate the counts.
 
@@ -250,7 +253,7 @@ See [Custom Adapters](custom-adapters.md) for a guide on building your own.
 
 ### `MemoryAdapter`
 
-In-process cache adapter backed by [`node-cache`](https://www.npmjs.com/package/node-cache).
+In-process cache adapter backed by a `Map`, with least-recently-used eviction when `maxKeys` is set.
 
 ```ts
 import { MemoryAdapter } from '@ziggurat-cache/core';
@@ -268,8 +271,8 @@ new MemoryAdapter(options?: MemoryAdapterOptions)
 | --------------- | ----------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `defaultTtlMs`  | `number`                | _none_            | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. Must be positive. |
 | `maxTtlMs`      | `number`                | _none_            | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
-| `checkPeriodMs` | `number`                | _none_ (disabled) | Interval for proactive eviction of expired entries. Without it, expired entries are removed only on access. Prefer >= 1000.                                      |
-| `maxKeys`       | `number`                | _unlimited_       | Maximum number of live keys; `set()` of a new key throws once reached (expired entries are reclaimed first; overwrites always succeed).                          |
+| `checkPeriodMs` | `number`                | _none_ (disabled) | Interval for removing all expired entries. Without it they are removed when read, and a few at a time by later writes. Prefer >= 1000.                           |
+| `maxKeys`       | `number`                | _unlimited_       | Maximum number of entries. When it is reached, a new key evicts expired entries first, then the least recently used one.                                         |
 | `serialization` | `"reference" \| "json"` | `"reference"`     | `"reference"` stores live object references (fastest); `"json"` JSON round-trips for cross-layer fidelity and mutation safety.                                   |
 
 ```ts
@@ -290,8 +293,8 @@ const memory = new MemoryAdapter({ defaultTtlMs: 30_000 });
 
 Implements the full `CacheAdapter` interface including `has`, `getTtl`, `keys`, `mget`, `mset`, `mdel`, `flushAll`.
 
-- Expired entries (past their TTL) are lazily cleaned up on `get`.
-- Overrides `has`, `getTtl`, `keys`, and `flushAll` using native `node-cache` methods for better performance.
+- Expired entries (past their TTL) are removed when read, and each write checks and removes a few more.
+- `size` — Number of entries held, including expired ones not yet removed.
 - `dispose()` — Stops the periodic eviction timer. `CacheManager.close()` calls it, so you rarely need to call it directly.
 - `close()` — Same as `dispose()`, but synchronous.
 
@@ -356,13 +359,13 @@ new RedisAdapter(options: RedisAdapterOptions)
 
 **`RedisAdapterOptions`**:
 
-| Property               | Type              | Default      | Description                                                                                                                                                      |
-| ---------------------- | ----------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client`               | `Redis` (ioredis) | _(required)_ | A configured ioredis client instance.                                                                                                                            |
-| `prefix`               | `string`          | `""`         | Key prefix for infrastructure-level isolation. All keys are stored as `prefix + key`.                                                                            |
-| `allowUnprefixedClear` | `boolean`         | `false`      | Permits `clear()`/`flushAll()` with no `prefix` configured. Without it they throw rather than deleting every key in the database.                                |
-| `defaultTtlMs`         | `number`          | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. Must be positive. |
-| `maxTtlMs`             | `number`          | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
+| Property               | Type                         | Default      | Description                                                                                                                                                      |
+| ---------------------- | ---------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `client`               | `Redis \| Cluster` (ioredis) | _(required)_ | A configured ioredis client: standalone, Sentinel, or Cluster.                                                                                                   |
+| `prefix`               | `string`                     | `""`         | Key prefix for infrastructure-level isolation. All keys are stored as `prefix + key`.                                                                            |
+| `allowUnprefixedClear` | `boolean`                    | `false`      | Permits `clear()`/`flushAll()` with no `prefix` configured. Without it they throw rather than deleting every key in the database.                                |
+| `defaultTtlMs`         | `number`                     | _none_       | Fallback TTL applied when no `ttlMs` is passed to `set`/`wrap`. An explicit `ttlMs` always wins. Use `maxTtlMs` to cap all TTLs for the layer. Must be positive. |
+| `maxTtlMs`             | `number`                     | _none_       | Upper bound applied to every entry's TTL — explicit TTLs, `defaultTtlMs`, and otherwise-permanent entries are all capped to this. Must be positive.              |
 
 ```ts
 import Redis from 'ioredis';
@@ -387,9 +390,11 @@ Implements the full `CacheAdapter` interface.
 - **`get`**: Fetches the key from Redis, parses the JSON, and checks expiration. Returns `null` for missing, expired, or unparseable keys — reads never delete.
 - **`set`**: Serializes the value as `{ value, expiresAt }` JSON. Uses `PSETEX` for entries with TTL, `SET` for entries without. An `undefined` value is skipped.
 - **`delete`**: Deletes the prefixed key.
-- **`clear`**: Scans for all keys matching the prefix pattern and deletes them using a pipeline. Pipeline command failures throw `AggregateError`. Throws when no `prefix` is configured unless `allowUnprefixedClear` is set.
+- **`clear`**: Scans for all keys matching the prefix pattern and deletes them a page at a time. On a Redis Cluster every master is scanned. Failed deletes throw `AggregateError`. Throws when no `prefix` is configured unless `allowUnprefixedClear` is set.
 - **`mget`**: Uses a pipeline for batch reads. Per-key read errors are skipped and the successful entries are returned — this means `mget()` may return a partial result map rather than rejecting the entire batch. If every command in the pipeline fails, `mget()` rejects with an `AggregateError`.
 - **`mset`**: Uses a pipeline for batch writes. Entries with `ttlMs <= 0` are not stored, and any existing value for those keys is deleted in the same pipeline. Pipeline command failures throw `AggregateError`.
+
+On a Redis Cluster, `mget`, `mset` and `mdel` send one command per key instead of a pipeline, at most 32 at a time.
 
 See [Redis Adapter](redis-adapter.md) for detailed usage.
 
@@ -407,7 +412,7 @@ import { ZigguratModule } from '@ziggurat-cache/nestjs';
 
 #### `ZigguratModule.forRoot(options: CacheManagerOptions): DynamicModule`
 
-Synchronous registration. Creates the `CacheManager` immediately.
+Synchronous registration: the options are known up front. The `CacheManager` is created when Nest compiles the module, so invalid options throw then.
 
 ```ts
 @Module({
@@ -488,6 +493,8 @@ export class ProductService {
 }
 ```
 
+A `ttlMs` that is `NaN` or infinite throws when the class is defined.
+
 The decorator injects the `CacheManager` automatically. Stampede protection (request coalescing) is included — concurrent calls for the same key share a single method invocation.
 
 ---
@@ -545,20 +552,20 @@ Every metric carries a `cache.namespace` attribute when the instrumented manager
 
 **Counters:** (`cache.namespace` is added to every row below when the manager has one)
 
-| Metric Name                    | Attributes                       | Description                              |
-| ------------------------------ | -------------------------------- | ---------------------------------------- |
-| `ziggurat.cache.hit`           | `cache.layer`, `cache.operation` | Cache hits                               |
-| `ziggurat.cache.miss`          | `cache.operation`                | Cache misses                             |
-| `ziggurat.cache.set`           |                                  | Set operations                           |
-| `ziggurat.cache.delete`        |                                  | Delete operations                        |
-| `ziggurat.cache.mget`          |                                  | Number of cache mget operations          |
-| `ziggurat.cache.mset`          |                                  | Number of cache mset operations          |
-| `ziggurat.cache.mdel`          |                                  | Number of cache mdel operations          |
-| `ziggurat.cache.error`         | `cache.layer`, `cache.operation` | Layer errors                             |
-| `ziggurat.cache.backfill`      | `cache.source_layer`             | Backfill events                          |
-| `ziggurat.cache.wrap.hit`      |                                  | Wrap cache hits                          |
-| `ziggurat.cache.wrap.miss`     |                                  | Wrap cache misses (factory called)       |
-| `ziggurat.cache.wrap.coalesce` |                                  | Coalesced requests (stampede prevention) |
+| Metric Name                    | Attributes                                            | Description                              |
+| ------------------------------ | ----------------------------------------------------- | ---------------------------------------- |
+| `ziggurat.cache.hit`           | `cache.layer`, `cache.layer_index`, `cache.operation` | Cache hits                               |
+| `ziggurat.cache.miss`          | `cache.operation`                                     | Cache misses                             |
+| `ziggurat.cache.set`           |                                                       | Set operations                           |
+| `ziggurat.cache.delete`        |                                                       | Delete operations                        |
+| `ziggurat.cache.mget`          |                                                       | Number of cache mget operations          |
+| `ziggurat.cache.mset`          |                                                       | Number of cache mset operations          |
+| `ziggurat.cache.mdel`          |                                                       | Number of cache mdel operations          |
+| `ziggurat.cache.error`         | `cache.layer`, `cache.layer_index`, `cache.operation` | Layer errors                             |
+| `ziggurat.cache.backfill`      | `cache.source_layer`, `cache.source_layer_index`      | Completed backfills                      |
+| `ziggurat.cache.wrap.hit`      |                                                       | Wrap cache hits                          |
+| `ziggurat.cache.wrap.miss`     |                                                       | Wrap cache misses (factory called)       |
+| `ziggurat.cache.wrap.coalesce` |                                                       | Coalesced requests (stampede prevention) |
 
 **Histograms:**
 

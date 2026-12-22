@@ -153,6 +153,8 @@ async get<T>(key: string): Promise<CacheEntry<T> | null> {
 }
 ```
 
+Its counterpart `encodeCacheEntry(value, expiresAt)` builds the payload. It returns `undefined` for a value JSON has no form for (`undefined`, a function, a symbol); skip the write in that case, as in rule 6.
+
 `decodeCacheEntry` also drops any `"__proto__"` key in the payload, at any depth. If your backend stores the value and its expiry separately (as the SQLite adapter does), parse the value with `parseCachedJson(raw)` instead of `JSON.parse` to get the same protection. It behaves exactly like `JSON.parse` otherwise, including throwing on invalid JSON.
 
 ### 9. Release Only What You Started
@@ -170,7 +172,7 @@ import { SqliteAdapter } from './sqlite-adapter';
 const cache = new CacheManager({
   layers: [
     new MemoryAdapter(), // L1: fast
-    new SqliteAdapter('./cache.db'), // L2: persistent
+    new SqliteAdapter({ filePath: './cache.db' }), // L2: persistent
   ],
 });
 ```

@@ -2,6 +2,20 @@ import { parseCachedJson } from './parse-cached-json.js';
 import type { CacheEntry } from './types.js';
 
 /**
+ * Serializes a value and its expiry into the envelope decodeCacheEntry()
+ * reads. Returns `undefined` when JSON cannot represent the value at all
+ * (undefined, a function, a symbol, an object whose toJSON() returns
+ * undefined): the caller should then skip the write, because an envelope
+ * without a value would replace a good entry with one that reads as a miss.
+ * Throws on circular values and BigInt, like JSON.stringify.
+ */
+export function encodeCacheEntry(value: unknown, expiresAt: number | null): string | undefined {
+  const raw = JSON.stringify({ value, expiresAt });
+  // JSON.stringify omits a property it cannot represent, and `value` comes first.
+  return raw.startsWith('{"value":') ? raw : undefined;
+}
+
+/**
  * Parses a JSON-serialized `{ value, expiresAt }` envelope, as stored by the
  * Redis and Memcache adapters, and checks its shape. Returns `null` — a miss —
  * for invalid JSON or any payload that is not a non-null object with an own

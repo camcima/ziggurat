@@ -61,6 +61,14 @@ export interface CacheAdapter {
 
 export interface StampedeConfig {
   coalesce?: boolean;
+  /**
+   * Stop joining an operation once it has been running this long: the next
+   * wrap() for the key starts its own instead of waiting on a factory that may
+   * never settle. The old operation keeps running, and still caches its value
+   * if it finishes (unless a mutation fenced it). Set it above your slowest
+   * factory; a lower value lets several run at once. Default: no limit.
+   */
+  maxJoinAgeMs?: number;
 }
 
 // ── Cache Events ──
@@ -93,7 +101,10 @@ export interface CacheDeleteEvent {
 }
 
 export interface CacheErrorEvent {
+  /** The key; for a batch operation, its keys joined with "," (the first 10 of a larger batch). */
   key: string;
+  /** Every key of a failed batch operation (mget, mset, mdel, and backfills from mget). */
+  keys?: readonly string[];
   namespace?: string;
   operation: 'get' | 'set' | 'delete' | 'has' | 'getTtl' | 'mget' | 'mset' | 'mdel' | 'backfill';
   layerName: string;
@@ -101,11 +112,13 @@ export interface CacheErrorEvent {
   error: unknown;
 }
 
+/** Emitted once a backfill has been written to at least one layer. */
 export interface CacheBackfillEvent {
   key: string;
   namespace?: string;
   sourceLayerName: string;
   sourceLayerIndex: number;
+  /** The layers that accepted the copy. */
   targetLayerNames: string[];
 }
 
@@ -171,6 +184,14 @@ export type CacheEventMap = {
 
 import type { TypedEventEmitter } from './event-emitter.js';
 
+export interface CacheCloseOptions {
+  /**
+   * How long close() waits for background writes and backfills before
+   * disposing the layers anyway. Default 5000; 0 does not wait.
+   */
+  drainTimeoutMs?: number;
+}
+
 export interface CacheManagerOptions {
   layers: CacheAdapter[];
   namespace?: string;
@@ -195,13 +216,18 @@ export interface CacheManagerOptions {
   wrapWrites?: 'await' | 'background';
   /**
    * When true, set/mset/delete/mdel throw an AggregateError if EVERY
-   * layer fails the write. Default false (writes never throw; failures
+   * layer fails the write. Default false (failed writes never throw; they
    * are observable only via "error" events).
+   *
+   * "all" throws if ANY layer fails. Use it when invalidation matters: after a
+   * delete that failed on a lower layer, the old value is read from there and
+   * copied back into the layers above. The other layers have still applied the
+   * mutation, so retrying it is safe.
    *
    * In a single-layer configuration, any write failure will throw because
    * "every layer" is the one layer.
    *
-   * A write that succeeds on some layers does not throw, and does not make
+   * With true, a write that succeeds on some layers does not throw, and does not make
    * the next read return the new value: if an earlier layer failed the
    * write, its older entry still answers reads until it expires or is
    * overwritten.
@@ -209,23 +235,23 @@ export interface CacheManagerOptions {
    * `wrap()` is unaffected by this option — it always returns the computed
    * factory value and surfaces cache-write failures only via "error" events.
    */
-  strictWrites?: boolean;
+  strictWrites?: boolean | 'all';
 }
 
 export interface MemoryAdapterOptions extends AdapterTtlOptions {
   /**
    * Interval in ms for proactive eviction of expired entries.
-   * Default 0 (disabled): expired entries are removed only when accessed,
-   * so write-heavy/read-rarely workloads can grow unboundedly.
+   * Default 0 (disabled): expired entries are removed when accessed and, a
+   * few at a time, as new entries are written. Set this to also free them
+   * while the cache is idle.
    * Very small values create a tight eviction loop; prefer >= 1000 (1 second).
    */
   checkPeriodMs?: number;
   /**
-   * Maximum number of keys (a positive integer); set() throws once exceeded.
-   * Default unlimited. Overwriting an existing key always succeeds even at
-   * capacity — only NEW keys beyond the cap cause set() to throw. Expired
-   * entries are reclaimed before a new key is refused, so the cap counts
-   * live entries. This is an admission limit, not LRU eviction.
+   * Maximum number of keys (a positive integer). Default unlimited, so set
+   * this whenever keys derive from user input. A new key at capacity evicts
+   * the least recently used one (a get or a write counts as use); expired
+   * entries are reclaimed first, on a best-effort basis.
    */
   maxKeys?: number;
   /**

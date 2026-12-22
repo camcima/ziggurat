@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SQLiteAdapter } from '../../src/sqlite-adapter.js';
 import Database from 'better-sqlite3';
 
@@ -609,5 +612,93 @@ describe('SQLiteAdapter', () => {
         expect((Object.assign({}, value) as { isAdmin?: boolean }).isAdmin).toBeUndefined();
       }
     });
+  });
+
+  describe('reads while another connection is writing', () => {
+    let dir: string;
+    let reader: Database.Database;
+    let writer: Database.Database;
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'ziggurat-busy-'));
+      reader = new Database(join(dir, 'cache.db'));
+      writer = new Database(join(dir, 'cache.db'));
+    });
+
+    afterEach(() => {
+      reader.close();
+      writer.close();
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('report an expired or corrupt row as a miss without waiting for the lock', async () => {
+      const a = new SQLiteAdapter({ db: reader, busyTimeoutMs: 1000 });
+      const insert = reader.prepare(
+        'INSERT INTO ziggurat_cache (namespace, key, value, expires_at) VALUES (?, ?, ?, ?)',
+      );
+      insert.run('', 'expired', '1', Date.now() - 1);
+      insert.run('', 'corrupt', '{not json', null);
+      writer.exec('BEGIN IMMEDIATE');
+      const start = performance.now();
+      expect(await a.get('expired')).toBeNull();
+      expect(await a.get('corrupt')).toBeNull();
+      expect(await a.getTtl('expired')).toEqual({ kind: 'missing' });
+      expect((await a.mget(['corrupt'])).size).toBe(0);
+      expect(performance.now() - start).toBeLessThan(500);
+      writer.exec('ROLLBACK');
+      // The timeout for real writes is untouched, and cleanup resumes.
+      expect(reader.pragma('busy_timeout', { simple: true })).toBe(1000);
+      await a.get('expired');
+      expect(reader.prepare("SELECT 1 FROM ziggurat_cache WHERE key = 'expired'").get()).toBe(
+        undefined,
+      );
+    });
+  });
+
+  it('a cleanup that fails for another reason than a lock is reported', async () => {
+    await adapter.set('k', 1);
+    db.exec(`UPDATE ziggurat_cache SET expires_at = 1;
+      CREATE TRIGGER no_delete BEFORE DELETE ON ziggurat_cache
+      BEGIN SELECT RAISE(ABORT, 'delete refused'); END;`);
+    await expect(adapter.get('k')).rejects.toThrow('delete refused');
+    expect(db.pragma('busy_timeout', { simple: true })).toBe(5000);
+  });
+
+  describe('configureConnection: false', () => {
+    it('leaves every pragma of the connection as it was', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'ziggurat-pragma-'));
+      const own = new Database(join(dir, 'app.db'), { timeout: 1234 });
+      try {
+        own.pragma('synchronous = FULL');
+        new SQLiteAdapter({ db: own, configureConnection: false });
+        expect(own.pragma('journal_mode', { simple: true })).toBe('delete');
+        expect(own.pragma('synchronous', { simple: true })).toBe(2);
+        expect(own.pragma('busy_timeout', { simple: true })).toBe(1234);
+      } finally {
+        own.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('rejects a busyTimeoutMs it would have to ignore', () => {
+      expect(
+        () =>
+          new SQLiteAdapter({
+            db: new Database(':memory:'),
+            configureConnection: false,
+            busyTimeoutMs: 100,
+          }),
+      ).toThrow(/busyTimeoutMs/);
+    });
+  });
+
+  it('has(), getTtl() and keys() find a value nested deeper than json_valid() accepts', async () => {
+    let deep: unknown = 1;
+    for (let i = 0; i < 1500; i++) deep = [deep];
+    await adapter.set('deep', deep);
+    expect(await adapter.get('deep')).not.toBeNull();
+    expect(await adapter.has('deep')).toBe(true);
+    expect(await adapter.getTtl('deep')).toEqual({ kind: 'permanent' });
+    expect(await adapter.keys()).toEqual(['deep']);
   });
 });

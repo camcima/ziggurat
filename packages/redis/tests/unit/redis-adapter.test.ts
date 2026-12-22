@@ -608,4 +608,14 @@ describe('RedisAdapter', () => {
       ]);
     });
   });
+
+  describe('values JSON cannot represent', () => {
+    it('leaves the existing value alone in set() and mset()', async () => {
+      const a = new RedisAdapter({ client: createMockRedis(), prefix: 'p:' });
+      await a.set('k', 'good');
+      await a.set('k', () => 1);
+      await a.mset([{ key: 'k', value: { toJSON: () => undefined } }]);
+      expect((await a.get('k'))?.value).toBe('good');
+    });
+  });
 });

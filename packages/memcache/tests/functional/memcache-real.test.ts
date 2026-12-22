@@ -22,7 +22,7 @@ runAdapterContractTests(
   'MemcacheAdapter (real Memcached)',
   () => {
     const c = memjs.Client.create(MEMCACHE_URL);
-    return new MemcacheAdapter({ client: c });
+    return new MemcacheAdapter({ client: c, allowGlobalFlush: true });
   },
   { supportsKeys: false },
 );
@@ -31,7 +31,7 @@ describe('MemcacheAdapter functional tests (real Memcached)', () => {
   let adapter: MemcacheAdapter;
 
   beforeEach(async () => {
-    adapter = new MemcacheAdapter({ client });
+    adapter = new MemcacheAdapter({ client, allowGlobalFlush: true });
     await adapter.flushAll();
   });
 

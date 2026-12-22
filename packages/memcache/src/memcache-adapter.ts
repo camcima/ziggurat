@@ -1,10 +1,17 @@
 import type { AdapterTtlOptions, CacheEntry } from '@ziggurat-cache/core';
-import { BaseCacheAdapter, decodeCacheEntry } from '@ziggurat-cache/core';
+import { BaseCacheAdapter, decodeCacheEntry, encodeCacheEntry } from '@ziggurat-cache/core';
 import type { Client } from 'memjs';
 
 export interface MemcacheAdapterOptions extends AdapterTtlOptions {
   client: Client;
   prefix?: string;
+  /**
+   * Permit clear()/flushAll(). Memcached cannot delete by prefix, so both
+   * erase everything on every server the client uses, including other
+   * applications' keys and other adapters' prefixes. They therefore refuse to
+   * run, with or without a `prefix`, unless you opt in here.
+   */
+  allowGlobalFlush?: boolean;
 }
 
 // Memcached interprets relative `expires` values above 30 days as an
@@ -28,12 +35,14 @@ export class MemcacheAdapter extends BaseCacheAdapter {
   readonly name = 'memcache';
   private readonly client: Client;
   private readonly prefix: string;
+  private readonly allowGlobalFlush: boolean;
   private readonly clientDefaultTtlMs: number | undefined;
 
   constructor(options: MemcacheAdapterOptions) {
     super(options);
     this.client = options.client;
     this.prefix = options.prefix ?? '';
+    this.allowGlobalFlush = options.allowGlobalFlush ?? false;
     // memjs substitutes its client-level `expires` default whenever a call
     // passes a falsy one (`expires || this.options.expires`), so `expires: 0`
     // cannot mean "never expire" on such a client. Entries written without a
@@ -99,7 +108,9 @@ export class MemcacheAdapter extends BaseCacheAdapter {
       return;
     }
     const expiresAt = effectiveTtl !== undefined ? Date.now() + effectiveTtl : null;
-    const serialized = JSON.stringify({ value, expiresAt });
+    const serialized = encodeCacheEntry(value, expiresAt);
+    // JSON cannot represent the value: a no-op, like undefined.
+    if (serialized === undefined) return;
     const prefixed = this.prefixedKey(key);
 
     // Memcached TTL is in seconds; 0 means no expiration (unless the client
@@ -120,11 +131,12 @@ export class MemcacheAdapter extends BaseCacheAdapter {
   }
 
   async clear(): Promise<void> {
-    // Memcached has no namespace-scoped clear; flush is global
-    await this.client.flush();
-  }
-
-  async flushAll(): Promise<void> {
+    if (!this.allowGlobalFlush) {
+      throw new Error(
+        "MemcacheAdapter.clear()/flushAll() would erase every key on the memcached server, including keys outside this adapter's prefix. " +
+          'Pass `allowGlobalFlush: true` if that is intended.',
+      );
+    }
     await this.client.flush();
   }
 }

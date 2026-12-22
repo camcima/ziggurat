@@ -17,7 +17,7 @@ npm install @ziggurat-cache/core
 - **Batch operations** - `mget`, `mset`, `mdel` for efficient multi-key operations across all layers.
 - **Event system** - Built-in typed events for hit, miss, set, delete, error, backfill, and wrap operations.
 - **Fully typed** - Generic `CacheEntry<T>` ensures type safety from cache to consumer.
-- **Resilient** - Individual layer failures are silently skipped; a broken layer won't crash your app.
+- **Resilient** - Individual layer failures are skipped and reported as `error` events; a broken layer won't crash your app.
 
 ## Quick Start
 
@@ -57,7 +57,7 @@ const product = await cache.wrap(id, async () => api.getProduct(id));
 ```ts
 cache.on('hit', (e) => console.log(`HIT ${e.key} from ${e.layerName}`));
 cache.on('miss', (e) => console.log(`MISS ${e.key}`));
-cache.on('backfill', (e) => console.log(`BACKFILL ${e.key} from ${e.fromLayerName}`));
+cache.on('backfill', (e) => console.log(`BACKFILL ${e.key} from ${e.sourceLayerName}`));
 cache.on('wrap:coalesce', (e) => console.log(`COALESCE ${e.key}`));
 ```
 
@@ -79,7 +79,7 @@ cache.on('wrap:coalesce', (e) => console.log(`COALESCE ${e.key}`));
 
 ### MemoryAdapter
 
-In-process cache using `node-cache`. Included in this package.
+In-process cache with per-entry TTL and an optional LRU size limit (`maxKeys`). Included in this package.
 
 ### BaseCacheAdapter
 

@@ -36,11 +36,11 @@
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "publint": "^0.3.25",
-    "release-it": "^21.2.0",
+    "release-it": "^21.3.0",
     "tsup": "^9.0.0",
-    "turbo": "^2.11.14",
+    "turbo": "^2.11.17",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.0"
   },
   "engines": {
